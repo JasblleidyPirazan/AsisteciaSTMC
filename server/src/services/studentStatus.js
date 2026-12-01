@@ -106,6 +106,9 @@ function decorateStudent(student, { totalPaid = 0, ledger = null, cfg = TUITION_
     tuitionStatus: ledger ? ledger.tuitionStatus : studentStatus,
     // Fecha de fin de semestre: la clase con la que completó su paquete
     graduatedOn: studentStatus === 'GRADUADO' ? (ledger?.graduadoEl || null) : null,
+    // Fin de semestre confirmado por el admin (nota 73): ya no está en grupos y
+    // queda como registro histórico. { fecha, grupos, confirmadoPor, … } o null
+    semesterEnd: ledger?.finSemestre || null,
     // Error de datos: estudiante regular activo sin fecha de nacimiento — no
     // se puede saber su tarifa (adulto/pequeño). Se marca en TODAS las vistas.
     missingBirthDate: !!student.active && !student.isTrial && !student.birthDate,

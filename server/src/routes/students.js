@@ -6,7 +6,9 @@ const { bogotaToday } = require('../lib/dates');
 const { notSuspended } = require('../lib/filters');
 const { importFromBuffer } = require('../services/enrollmentImport');
 const { attachStudentStatus, attachStudentStatusOne, stripTuition, TUITION_ROLES } = require('../services/studentStatus');
-const { loadLedgers, ledgerBrief } = require('../services/studentLedger');
+const { loadLedgers, ledgerBrief, enrollmentSnapshot } = require('../services/studentLedger');
+const { validateSemesterEnd, suggestEndDate, summarySnapshot } = require('../services/semesterEnd');
+const { dbDateStr, bogotaDateStr } = require('../lib/dates');
 const { consumedUnits, roundUnits } = require('../services/attendanceStats');
 const { normalizeWeekdays } = require('../lib/weekdays');
 
@@ -64,6 +66,9 @@ router.get('/export', requireRole('ADMIN', 'SUPERADMIN', 'PHYSICAL_TRAINER', 'RE
         Activo: s.active ? 'Sí' : 'No',
         'Grupo principal': primary?.group?.code || '',
         'Otros grupos': others.join(', '),
+        // Fin de semestre confirmado (nota 73): ya no tiene grupos; se dejan los que tenía
+        'Fin de semestre': s.semesterEnd?.fecha || '',
+        'Grupos al cierre': s.semesterEnd ? s.semesterEnd.grupos.join(', ') : '',
         Email: s.email || '',
         WhatsApp: s.phone || '',
         Acudiente: s.guardianName || '',
@@ -104,6 +109,7 @@ const STATUS_LABEL = {
   MATRICULADO: 'Matriculado',
   INSCRITO: 'Inscrito',
   PREINSCRITO: 'Preinscrito',
+  GRADUADO: 'Graduado',
   PRUEBA: 'Prueba',
   SUSPENDIDO: 'Suspendido',
   INACTIVO: 'Inactivo',
@@ -170,6 +176,32 @@ router.get('/attendance-summary', requireRole('ADMIN', 'SUPERADMIN', 'PHYSICAL_T
       if (presentes + faltas > 0) map[l.studentId] = { present: presentes, absent: faltas, rate: tasa };
     }
     res.json({ success: true, data: map });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ─── Fin de semestre (nota 73) ────────────────────────────────────────────
+// Registro histórico de los estudiantes que completaron su paquete y se retiraron.
+// `?semesterId=` (por defecto el activo).
+router.get('/semester-ends', requireRole('ADMIN', 'SUPERADMIN', 'PHYSICAL_TRAINER'), async (req, res, next) => {
+  try {
+    const semester = req.query.semesterId
+      ? await prisma.semester.findUnique({ where: { id: String(req.query.semesterId) } })
+      : await prisma.semester.findFirst({ where: { active: true } });
+    if (!semester) return res.json({ success: true, data: { semester: null, rows: [] } });
+    const ends = await prisma.studentSemesterEnd.findMany({
+      where: { semesterId: semester.id },
+      include: { student: { select: { id: true, name: true, document: true, active: true } } },
+      orderBy: { endDate: 'desc' },
+    });
+    res.json({
+      success: true,
+      data: {
+        semester: { id: semester.id, name: semester.name, startDate: semester.startDate, endDate: semester.endDate },
+        rows: ends.map(formatSemesterEnd),
+      },
+    });
   } catch (err) {
     next(err);
   }
@@ -662,6 +694,231 @@ router.delete('/:id/enrollments/:groupId', requireRole('ADMIN', 'SUPERADMIN', 'P
     });
 
     res.json({ success: true, data: { message: 'Matrícula eliminada' } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ─── Fin de semestre del estudiante (nota 73) ─────────────────────────────
+// El estudiante completó su paquete (🎓 GRADUADO) y el admin confirma que se
+// retira: se pide la FECHA DE FIN DE SEMESTRE, se le quitan las matrículas (sale
+// de los grupos y de las listas de asistencia) y queda `StudentSemesterEnd` como
+// registro histórico. El ledger sigue contando lo que pasó hasta esa fecha con la
+// foto de sus grupos (`enrollmentsForLedger`), así que sus cifras no cambian.
+
+function formatSemesterEnd(e) {
+  if (!e) return null;
+  return {
+    id: e.id,
+    studentId: e.studentId,
+    student: e.student || undefined,
+    semesterId: e.semesterId,
+    endDate: dbDateStr(e.endDate),
+    groups: (Array.isArray(e.groups) ? e.groups : []).map((g) => ({
+      id: g.groupId, code: g.code, enrollmentType: g.enrollmentType, weekdays: g.weekdays ?? null,
+    })),
+    summary: e.summary || null,
+    note: e.note || null,
+    confirmedByName: e.confirmedByName || null,
+    createdAt: e.createdAt,
+  };
+}
+
+// Todo lo que necesitan la vista previa y la confirmación, en una pasada.
+async function loadSemesterEndContext(studentId) {
+  const student = await prisma.student.findUnique({
+    where: { id: studentId },
+    include: { enrollments: { include: { group: { include: { professor: { select: { name: true } } } } } } },
+  });
+  if (!student) return { student: null };
+  const loaded = await loadLedgers({ studentIds: [studentId] });
+  const ledger = loaded.ledgers[0] || null;
+  const today = loaded.today || bogotaDateStr();
+  if (!loaded.semester) return { student, loaded, ledger: null, today };
+
+  const dateFilter = { gte: new Date(`${loaded.window.from}T00:00:00.000Z`) };
+  if (loaded.window.to) dateFilter.lt = new Date(`${loaded.window.to}T00:00:00.000Z`);
+  const [existing, lastRecord, reservations] = await Promise.all([
+    prisma.studentSemesterEnd.findUnique({
+      where: { studentId_semesterId: { studentId, semesterId: loaded.semester.id } },
+    }),
+    prisma.attendanceRecord.findFirst({
+      where: { studentId, session: { date: dateFilter } },
+      orderBy: { session: { date: 'desc' } },
+      select: { session: { select: { date: true } } },
+    }),
+    // Reposiciones / reprogramaciones aún no reportadas en las que está
+    prisma.makeupParticipant.findMany({
+      where: { studentId, session: { kind: 'MAKEUP', status: 'PROGRAMADA' } },
+      select: {
+        sessionId: true, bookedAt: true, reprogramming: true,
+        session: { select: { id: true, date: true, title: true, bookingSlot: true } },
+      },
+    }),
+  ]);
+  return {
+    student, loaded, ledger, today, existing,
+    lastClassDate: lastRecord ? dbDateStr(lastRecord.session.date) : null,
+    reservations: reservations.map((r) => ({
+      sessionId: r.sessionId,
+      date: dbDateStr(r.session.date),
+      title: r.session.title || null,
+      bookingSlot: r.session.bookingSlot || null,
+      reprogramming: !!r.reprogramming,
+      bookedByParent: !!r.bookedAt,
+    })).sort((a, b) => a.date.localeCompare(b.date)),
+  };
+}
+
+const groupsOf = (student) => (student.enrollments || [])
+  .map((e) => ({ id: e.groupId, code: e.group?.code || null, enrollmentType: e.enrollmentType }))
+  .sort((a, b) => (a.enrollmentType === 'PRIMARY' ? -1 : 1) - (b.enrollmentType === 'PRIMARY' ? -1 : 1));
+
+// Vista previa: ¿se puede?, fecha sugerida, grupos que se le quitan y reservas.
+router.get('/:id/semester-end', requireRole('ADMIN'), async (req, res, next) => {
+  try {
+    const ctx = await loadSemesterEndContext(req.params.id);
+    if (!ctx.student) return res.status(404).json({ success: false, error: 'Estudiante no encontrado' });
+    const { student, loaded, ledger, today, existing = null, lastClassDate = null, reservations = [] } = ctx;
+    const suggestedDate = ledger ? suggestEndDate({ ledger, lastClassDate, today }) : null;
+    const problem = validateSemesterEnd({
+      ledger, existing, endDate: suggestedDate, lastClassDate, window: loaded?.window, today,
+    });
+    res.json({
+      success: true,
+      data: {
+        semester: loaded?.semester || null,
+        today,
+        eligible: !problem,
+        reason: problem?.error || null,
+        suggestedDate,
+        minDate: [ledger?.graduadoEl, lastClassDate].filter(Boolean).sort().pop() || loaded?.window?.from || null,
+        graduadoEl: ledger?.graduadoEl || null,
+        lastClassDate,
+        groups: groupsOf(student),
+        // Las que quedarían después de la fecha sugerida (se quitan al confirmar)
+        reservations,
+        existing: formatSemesterEnd(existing),
+        ledger: ledgerBrief(ledger),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Confirmar: { endDate: 'YYYY-MM-DD', note? }
+router.post('/:id/semester-end', requireRole('ADMIN'), async (req, res, next) => {
+  try {
+    const ctx = await loadSemesterEndContext(req.params.id);
+    if (!ctx.student) return res.status(404).json({ success: false, error: 'Estudiante no encontrado' });
+    const { student, loaded, ledger, today, existing = null, lastClassDate = null, reservations = [] } = ctx;
+    const endDate = typeof req.body?.endDate === 'string' ? req.body.endDate.trim() : '';
+    const note = typeof req.body?.note === 'string' && req.body.note.trim() ? req.body.note.trim() : null;
+    const problem = validateSemesterEnd({ ledger, existing, endDate, lastClassDate, window: loaded?.window, today, note });
+    if (problem) return res.status(problem.status).json({ success: false, error: problem.error });
+
+    // Las reservas posteriores a la fecha de fin ya no se van a ver: se liberan
+    const dropped = reservations.filter((r) => r.date > endDate);
+    const groups = groupsOf(student);
+    const reason = `Fin de semestre (${endDate})${note ? ` · ${note}` : ''}`;
+
+    const created = await prisma.$transaction(async (tx) => {
+      const row = await tx.studentSemesterEnd.create({
+        data: {
+          studentId: student.id,
+          semesterId: loaded.semester.id,
+          endDate: new Date(`${endDate}T00:00:00.000Z`),
+          groups: enrollmentSnapshot(student.enrollments),
+          summary: summarySnapshot(ledger, { semester: loaded.semester }),
+          note,
+          confirmedById: req.user.id,
+          confirmedByName: req.user.name || req.user.email || null,
+        },
+      });
+      await tx.studentEnrollment.deleteMany({ where: { studentId: student.id } });
+      if (groups.length > 0) {
+        await tx.studentGroupHistory.createMany({
+          data: groups.map((g) => ({
+            studentId: student.id, fromGroupId: g.id, toGroupId: null,
+            actionType: 'REMOVE_GROUP', reason, changedById: req.user.id,
+          })),
+        });
+      }
+      for (const r of dropped) {
+        await tx.makeupParticipant.delete({ where: { sessionId_studentId: { sessionId: r.sessionId, studentId: student.id } } });
+        // Un turno de agendamiento que quedó vacío deja de existir (como al cancelar una reserva)
+        const left = await tx.makeupParticipant.count({ where: { sessionId: r.sessionId } });
+        if (left === 0 && r.bookingSlot) await tx.classSession.delete({ where: { id: r.sessionId } });
+      }
+      return row;
+    });
+
+    res.status(201).json({
+      success: true,
+      data: {
+        semesterEnd: formatSemesterEnd(created),
+        removedGroups: groups.map((g) => g.code).filter(Boolean),
+        removedReservations: dropped.length,
+      },
+    });
+  } catch (err) {
+    if (err?.code === 'P2002') {
+      return res.status(409).json({ success: false, error: 'Ya tiene registrado el fin de semestre.' });
+    }
+    next(err);
+  }
+});
+
+// Deshacer (error del admin): vuelve a matricularlo en los grupos de la foto que
+// sigan activos y borra el registro. Las reservas liberadas no se recuperan.
+router.delete('/:id/semester-end', requireRole('ADMIN'), async (req, res, next) => {
+  try {
+    const semester = await prisma.semester.findFirst({ where: { active: true } });
+    if (!semester) return res.status(409).json({ success: false, error: 'No hay un semestre activo.' });
+    const existing = await prisma.studentSemesterEnd.findUnique({
+      where: { studentId_semesterId: { studentId: req.params.id, semesterId: semester.id } },
+    });
+    if (!existing) return res.status(404).json({ success: false, error: 'El estudiante no tiene fin de semestre registrado.' });
+
+    const snapshot = Array.isArray(existing.groups) ? existing.groups : [];
+    const ids = snapshot.map((g) => g.groupId).filter(Boolean);
+    const [activeGroups, current] = await Promise.all([
+      ids.length ? prisma.group.findMany({ where: { id: { in: ids }, active: true }, select: { id: true } }) : [],
+      prisma.studentEnrollment.findMany({ where: { studentId: req.params.id }, select: { groupId: true } }),
+    ]);
+    const activeIds = new Set(activeGroups.map((g) => g.id));
+    const currentIds = new Set(current.map((e) => e.groupId));
+    const restore = snapshot.filter((g) => activeIds.has(g.groupId) && !currentIds.has(g.groupId));
+    const skipped = snapshot.filter((g) => !activeIds.has(g.groupId)).map((g) => g.code).filter(Boolean);
+
+    await prisma.$transaction(async (tx) => {
+      for (const g of restore) {
+        await tx.studentEnrollment.create({
+          data: {
+            studentId: req.params.id,
+            groupId: g.groupId,
+            enrollmentType: g.enrollmentType || 'PRIMARY',
+            enrolledAt: g.enrolledAt ? new Date(g.enrolledAt) : undefined,
+            weekdays: Array.isArray(g.weekdays) ? g.weekdays : [],
+          },
+        });
+      }
+      if (restore.length > 0) {
+        await tx.studentGroupHistory.createMany({
+          data: restore.map((g) => ({
+            studentId: req.params.id, fromGroupId: null, toGroupId: g.groupId,
+            actionType: 'ADD_GROUP', reason: 'Se deshizo el fin de semestre', changedById: req.user.id,
+          })),
+        });
+      }
+      await tx.studentSemesterEnd.delete({ where: { id: existing.id } });
+    });
+
+    res.json({
+      success: true,
+      data: { restoredGroups: restore.map((g) => g.code).filter(Boolean), skippedGroups: skipped },
+    });
   } catch (err) {
     next(err);
   }

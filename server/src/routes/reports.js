@@ -118,7 +118,9 @@ async function loadStudentTracking() {
       studentStatus: l.status,
       missingBirthDate: l.missingBirthDate,
       classesStartDate: l.classesStartDate,
-      groupCode: primary?.code || null,
+      // Con fin de semestre confirmado (nota 73) ya no tiene grupos: se muestra el que tenía
+      groupCode: primary?.code || l.finSemestre?.grupos?.[0] || null,
+      semesterEndedOn: l.finSemestre?.fecha || null,
       groupLevel: primary?.ballLevel || null,
       professor: primary?.professor || null,
       otherGroups: l.groups.slice(1).map((g) => g.code).filter(Boolean),
@@ -183,7 +185,8 @@ router.post('/students/fichas', requireRole('ADMIN', 'PHYSICAL_TRAINER'), async 
         student: {
           name: l.name,
           document: l.document,
-          groups: l.groups.map((g) => g.code).filter(Boolean),
+          // Con fin de semestre confirmado ya no tiene grupos: los que tenía al cierre
+          groups: l.groups.length ? l.groups.map((g) => g.code).filter(Boolean) : (l.finSemestre?.grupos || []),
           professor: l.groups[0]?.professor || null,
           status: l.status,
         },
@@ -214,6 +217,7 @@ router.get('/students-tracking/export', requireRole('ADMIN', 'PHYSICAL_TRAINER')
       Profesor: r.professor || '',
       Estado: TRACKING_STATUS_LABEL[r.studentStatus] || r.studentStatus || '',
       'Inicio de clases': r.classesStartDate || '',
+      'Fin de semestre': r.semesterEndedOn || '',
       Adquiridas: r.classesAcquired,
       'Clases semestre anterior': r.previousClasses,
       Asistencias: r.present,

@@ -1,4 +1,5 @@
 import StudentLedgerCard from '../../components/StudentLedgerCard';
+import SemesterEndModal from '../../components/SemesterEndModal';
 import { GLOSSARY } from '../../utils/glossary';
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -165,6 +166,9 @@ export default function StudentsPage() {
   const [hardDelText, setHardDelText] = useState('');
   const [hardDeleting, setHardDeleting] = useState(false);
 
+  // Fecha de fin de semestre (nota 73): graduado que se retira
+  const [semesterEndTarget, setSemesterEndTarget] = useState(null);
+
   // Group management modal
   const [manageTarget, setManageTarget] = useState(null); // student object
   const [groupAction, setGroupAction] = useState('transfer'); // 'transfer' | 'add'
@@ -199,11 +203,14 @@ export default function StudentsPage() {
   }, []);
 
   // Un estudiante "sin grupo" = activo (no inactivo) y sin ninguna matrícula a grupo.
-  const hasNoGroup = (s) => s.studentStatus !== 'INACTIVO' && !s.enrollments?.some((e) => e.group);
+  // Quien tiene fin de semestre confirmado salió de sus grupos a propósito (nota 73).
+  const hasNoGroup = (s) => s.studentStatus !== 'INACTIVO' && !s.semesterEnd && !s.enrollments?.some((e) => e.group);
+  // Completó su paquete y aún no se le registra la fecha de fin de semestre
+  const pendingSemesterEnd = (s) => s.studentStatus === 'GRADUADO' && !s.semesterEnd;
 
   // Resumen por estado (tarjeta superior)
   const summary = useMemo(() => {
-    const c = { total: students.length, activos: 0, matriculados: 0, inscritos: 0, graduados: 0, preinscritos: 0, prueba: 0, suspendidos: 0, inactivos: 0, sinGrupo: 0, sinNacimiento: 0 };
+    const c = { total: students.length, activos: 0, matriculados: 0, inscritos: 0, graduados: 0, porConfirmar: 0, finSemestre: 0, preinscritos: 0, prueba: 0, suspendidos: 0, inactivos: 0, sinGrupo: 0, sinNacimiento: 0 };
     for (const s of students) {
       if (s.studentStatus === 'INACTIVO') c.inactivos++;
       else {
@@ -216,6 +223,8 @@ export default function StudentsPage() {
         else if (s.studentStatus === 'SUSPENDIDO') c.suspendidos++;
       }
       if (hasNoGroup(s)) c.sinGrupo++;
+      if (pendingSemesterEnd(s)) c.porConfirmar++;
+      if (s.semesterEnd) c.finSemestre++;
       if (s.missingBirthDate) c.sinNacimiento++;
     }
     return c;
@@ -228,6 +237,8 @@ export default function StudentsPage() {
       if (statusFilter === 'PRUEBA') { if (!s.isTrial) return false; }
       else if (statusFilter === 'SIN_NACIMIENTO') { if (!s.missingBirthDate) return false; }
       else if (statusFilter === 'SIN_GRUPO') { if (!hasNoGroup(s)) return false; }
+      else if (statusFilter === 'POR_CONFIRMAR_FIN') { if (!pendingSemesterEnd(s)) return false; }
+      else if (statusFilter === 'FIN_SEMESTRE') { if (!s.semesterEnd) return false; }
       else if (statusFilter === 'ACTIVOS' && s.studentStatus === 'INACTIVO') return false;
       else if (statusFilter !== 'ACTIVOS' && statusFilter !== 'TODOS' && s.studentStatus !== statusFilter) return false;
       if (groupFilter && !s.enrollments?.some((e) => e.group?.id === groupFilter)) return false;
@@ -333,9 +344,10 @@ export default function StudentsPage() {
               <span className="font-medium">{s.name}</span>
               <StudentStatusBadge status={s.studentStatus} missingBirthDate={s.missingBirthDate} />
               {hasNoGroup(s) && !s.isTrial && <span className="badge badge-red">Sin grupo</span>}
+              {s.semesterEnd && <span className="badge badge-gray" title="Fecha de fin de semestre">🏁 Fin {fmtDay(s.semesterEnd.fecha)}</span>}
             </div>
             <div className="text-xs text-gray" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {g?.code || 'Sin grupo'}{secondaries > 0 ? ` +${secondaries}` : ''}{g?.professor?.name ? ` · ${g.professor.name}` : ''}
+              {g?.code || (s.semesterEnd ? `Estuvo en ${s.semesterEnd.grupos.join(', ') || '—'}` : 'Sin grupo')}{secondaries > 0 ? ` +${secondaries}` : ''}{g?.professor?.name ? ` · ${g.professor.name}` : ''}
             </div>
           </div>
           <div className="flex items-center gap-2" style={{ flexShrink: 0 }}>
@@ -531,6 +543,33 @@ export default function StudentsPage() {
     }
   }
 
+  // Fin de semestre registrado: el estudiante ya no tiene grupos (lista y ficha)
+  async function onSemesterEndDone(res) {
+    const id = semesterEndTarget.id;
+    setSemesterEndTarget(null);
+    toast.success(`Fin de semestre registrado${res?.removedGroups?.length ? ` · salió de ${res.removedGroups.join(', ')}` : ''}`);
+    await refreshStudentStatus(id);
+    reloadLedgerCard(id);
+  }
+
+  // La tarjeta del paquete (ledger) cambia al cerrar o reabrir las matrículas
+  function reloadLedgerCard(studentId) {
+    api.get(`/students/${studentId}/makeup-debt`).then((d) => setMakeupDebt(d || { none: true })).catch(() => {});
+  }
+
+  async function undoSemesterEnd() {
+    if (!confirm('¿Deshacer el fin de semestre? Vuelve a los grupos en que estaba (si siguen activos).')) return;
+    try {
+      const res = await api.delete(`/students/${detailTarget.id}/semester-end`);
+      toast.success(`Se deshizo el fin de semestre${res?.restoredGroups?.length ? ` · vuelve a ${res.restoredGroups.join(', ')}` : ''}`);
+      if (res?.skippedGroups?.length) toast.error(`No se restauró ${res.skippedGroups.join(', ')}: el grupo ya no está activo`);
+      await refreshStudentStatus(detailTarget.id);
+      reloadLedgerCard(detailTarget.id);
+    } catch (err) {
+      toast.error(err.message);
+    }
+  }
+
   function openManageGroups(student) {
     setManageTarget(student);
     setGroupAction('transfer');
@@ -650,13 +689,39 @@ export default function StudentsPage() {
           {st.email && <>✉️ {st.email}</>}
           {primaryEnrollment(st)?.enrolledAt && <> · Ingreso {fmtFullDate(primaryEnrollment(st).enrolledAt)}</>}
           {st.classesStartDate && <> · Inicio de clases {fmtFullDate(st.classesStartDate)}</>}
-          {/* Fecha de fin de semestre: real si ya se graduó, estimada si sigue en curso */}
+          {/* Fin del paquete: real si ya lo completó, estimado si sigue en curso. La
+              fecha de fin de semestre (retiro confirmado por el admin) va aparte. */}
           {st.graduatedOn
-            ? <> · <strong style={{ color: 'var(--green)' }}>🎓 Fin de semestre {fmtFullDate(st.graduatedOn)}</strong></>
+            ? <> · <strong style={{ color: 'var(--green)' }}>🎓 Completó su paquete {fmtFullDate(st.graduatedOn)}</strong></>
             : makeupDebt?.progress?.projectedEnd && (
-              <> · Fin de semestre estimado {fmtFullDate(makeupDebt.progress.projectedEnd)}{makeupDebt.progress.endsBeyondSemester ? ' (después del cierre)' : ''}</>
+              <> · Fin del paquete estimado {fmtFullDate(makeupDebt.progress.projectedEnd)}{makeupDebt.progress.endsBeyondSemester ? ' (después del cierre)' : ''}</>
             )}
         </div>
+
+        {/* Fecha de fin de semestre (nota 73) */}
+        {st.semesterEnd ? (
+          <div className="card mb-3" style={{ background: 'var(--surface-2)', borderLeft: '4px solid var(--gray-400)' }}>
+            <div className="text-sm"><strong>🏁 Fin de semestre: {fmtFullDate(st.semesterEnd.fecha)}</strong></div>
+            <div className="text-xs text-gray mt-1">
+              Ya no está en grupos ni en las listas de asistencia; su historial del semestre se conserva.
+              {st.semesterEnd.grupos.length > 0 && <> Estuvo en <strong>{st.semesterEnd.grupos.join(', ')}</strong>.</>}
+              {st.semesterEnd.confirmadoPor && <> Confirmado por {st.semesterEnd.confirmadoPor}.</>}
+              {st.semesterEnd.nota && <> “{st.semesterEnd.nota}”</>}
+            </div>
+            {isAdmin && (
+              <button className="btn btn-outline mt-2" style={{ minHeight: 32, fontSize: '0.8rem' }} onClick={undoSemesterEnd}>
+                Deshacer (volver a sus grupos)
+              </button>
+            )}
+          </div>
+        ) : st.studentStatus === 'GRADUADO' && isAdmin && (
+          <div className="card mb-3" style={{ background: 'var(--green-light)' }}>
+            <div className="text-sm">🎓 Completó su paquete de clases. Si ya se retira, registra su <strong>fecha de fin de semestre</strong>: sale de sus grupos y de las listas de asistencia y queda como registro histórico.</div>
+            <button className="btn btn-primary mt-2" style={{ minHeight: 36 }} onClick={() => setSemesterEndTarget(detailTarget)}>
+              🏁 Registrar fin de semestre
+            </button>
+          </div>
+        )}
 
         <div className="flex gap-2 mb-3">
           {wa && <a className="btn btn-success" style={{ flex: 1 }} href={`https://wa.me/57${wa}`} target="_blank" rel="noreferrer">WhatsApp</a>}
@@ -940,6 +1005,10 @@ export default function StudentsPage() {
           <div className="stat-box" style={{ cursor: 'pointer' }} onClick={() => setStatusFilter('GRADUADO')}>
             <div className="num" style={{ color: 'var(--green)' }}>{summary.graduados}</div><div className="lbl">🎓 Graduados</div>
           </div>
+          <div className="stat-box" style={{ cursor: 'pointer' }} onClick={() => setStatusFilter('FIN_SEMESTRE')}
+            title="Retiro confirmado con fecha de fin de semestre">
+            <div className="num" style={{ color: 'var(--gray-600)' }}>{summary.finSemestre}</div><div className="lbl">🏁 Fin de semestre</div>
+          </div>
           <div className="stat-box" style={{ cursor: 'pointer' }} onClick={() => setStatusFilter('PREINSCRITO')}>
             <div className="num" style={{ color: 'var(--gray-600)' }}>{summary.preinscritos}</div><div className="lbl">📝 Preinscritos</div>
           </div>
@@ -970,6 +1039,14 @@ export default function StudentsPage() {
           </div>
         )}
 
+        {/* Graduados a los que falta confirmar si se retiran (nota 73) */}
+        {isAdmin && summary.porConfirmar > 0 && statusFilter !== 'POR_CONFIRMAR_FIN' && (
+          <div className="alert alert-success mb-3" style={{ cursor: 'pointer' }}
+            onClick={() => setStatusFilter('POR_CONFIRMAR_FIN')}>
+            🎓 {summary.porConfirmar} estudiante{summary.porConfirmar !== 1 ? 's' : ''} ya completó su paquete. Toca para verlos y registrar la fecha de fin de semestre de quienes se retiran.
+          </div>
+        )}
+
         {/* Alerta: estudiantes activos sin grupo asignado */}
         {summary.sinGrupo > 0 && statusFilter !== 'SIN_GRUPO' && (
           <div className="alert alert-info mb-3" style={{ borderLeft: '4px solid var(--red)', cursor: 'pointer' }}
@@ -992,6 +1069,8 @@ export default function StudentsPage() {
             <option value="MATRICULADO">✅ Matriculados</option>
             <option value="INSCRITO">🔵 Inscritos</option>
             <option value="GRADUADO">🎓 Graduados</option>
+            <option value="POR_CONFIRMAR_FIN">🎓 Graduados sin fecha de fin</option>
+            <option value="FIN_SEMESTRE">🏁 Con fin de semestre</option>
             <option value="PREINSCRITO">📝 Preinscritos</option>
             <option value="PRUEBA">🧪 Clases de prueba</option>
             <option value="SUSPENDIDO">⏸️ Suspendidos</option>
@@ -1423,6 +1502,10 @@ export default function StudentsPage() {
       )}
 
       {/* Permanent delete modal */}
+      {semesterEndTarget && (
+        <SemesterEndModal student={semesterEndTarget} onClose={() => setSemesterEndTarget(null)} onDone={onSemesterEndDone} />
+      )}
+
       {hardDelTarget && (
         <div className="modal-overlay" onClick={() => setHardDelTarget(null)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>

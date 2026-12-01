@@ -18,6 +18,7 @@ Este documento es la instrucción de trabajo para Claude Code. Complementa a `re
 | D8 | Alertas individuales | Se eliminan (`/alerts/attendance`, `services/attendanceAlerts.js`, pestaña "Individuales"). Las reemplaza la pantalla del ledger. |
 | D9 | Días que toma el estudiante | Se registran en la matrícula: `StudentEnrollment.weekdays`. N/A deja de ser la fuente; queda como excepción puntual. |
 | D10 | Quién entra al Cumplimiento | Todo estudiante activo, no de prueba, con paquete > 0, sin importar su estado de pago. |
+| D11 | Fecha de fin de semestre | (Agregada después del brief.) Solo a un GRADUADO cuando el admin confirma que se retira: sale de sus grupos y de las listas de asistencia y queda como registro histórico; el ledger cuenta sus matrículas cerradas hasta esa fecha. Detalle en CLAUDE.md, nota 73. |
 
 **Reglas que no cambian y se mantienen tal como están:** la falta sin justificar consume la clase; N/A no cuenta para nada; festivos y recesos no se reponen (se reprograma el calendario); una reposición doble vale 2; las faltas solo cuentan desde `classesStartDate`.
 

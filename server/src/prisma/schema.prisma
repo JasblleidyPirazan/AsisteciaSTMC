@@ -119,6 +119,7 @@ model Student {
   bookingSuggestions    MakeupBookingSuggestion[]
   groupHistory          StudentGroupHistory[]
   payments              StudentPayment[]
+  semesterEnds          StudentSemesterEnd[]
 
   @@map("students")
 }
@@ -565,9 +566,34 @@ model Semester {
   active    Boolean  @default(false)
   createdAt DateTime @default(now()) @map("created_at")
 
-  exclusions SemesterExclusion[]
+  exclusions  SemesterExclusion[]
+  studentEnds StudentSemesterEnd[]
 
   @@map("semesters")
+}
+
+// Fin de semestre de un estudiante (nota 73): el admin confirma que un estudiante
+// que ya consumió su paquete (🎓 GRADUADO) se retira. Se le quitan las matrículas
+// y esta fila queda como registro histórico, con la foto de los grupos en que
+// estaba (para que el ledger siga contando igual lo que pasó hasta `endDate`) y
+// de sus cifras al cierre. Una por estudiante y semestre.
+model StudentSemesterEnd {
+  id              String   @id @default(cuid())
+  studentId       String   @map("student_id")
+  semesterId      String   @map("semester_id")
+  endDate         DateTime @map("end_date") @db.Date
+  groups          Json
+  summary         Json?
+  note            String?
+  confirmedById   String?  @map("confirmed_by_id")
+  confirmedByName String?  @map("confirmed_by_name")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  student  Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  semester Semester @relation(fields: [semesterId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, semesterId])
+  @@map("student_semester_ends")
 }
 
 model SemesterExclusion {
