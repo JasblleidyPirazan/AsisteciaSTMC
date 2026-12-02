@@ -98,6 +98,47 @@ router.get('/pending-export', requireRole('ADMIN', 'PHYSICAL_TRAINER'), async (r
   }
 });
 
+// ─── GET /api/ledger/debt-export?until=YYYY-MM-DD ─────────────────────────
+// Reporte de clases que se deben (nota 75): por estudiante, cuántas clases le
+// debemos, por qué, cuántas cubre la programación regular hasta `until` (por
+// defecto el fin del semestre) y cuántas hay que convocar a reponer.
+router.get('/debt-export', requireRole('ADMIN', 'PHYSICAL_TRAINER'), async (req, res, next) => {
+  try {
+    const XLSX = require('xlsx');
+    const { buildDebtRows, toSheetData, toDetailData, toSummaryData, fmtDate } = require('../services/debtReport');
+    const { dbDateStr } = require('../lib/dates');
+    const { until: rawUntil } = req.query;
+    if (rawUntil !== undefined && (!/^\d{4}-\d{2}-\d{2}$/.test(rawUntil) || Number.isNaN(Date.parse(`${rawUntil}T00:00:00Z`)))) {
+      return res.status(400).json({ success: false, error: 'Fecha de corte inválida (AAAA-MM-DD)' });
+    }
+    const active = await prisma.semester.findFirst({ where: { active: true }, include: { exclusions: true } });
+    if (!active) return res.status(409).json({ success: false, error: 'No hay semestre activo' });
+    const until = rawUntil || dbDateStr(active.endDate);
+    // El corte reemplaza al fin del semestre solo para contar las clases que quedan
+    const { semester, today, ledgers } = await loadLedgers({
+      semester: { ...active, endDate: new Date(`${until}T00:00:00.000Z`) },
+    });
+    const rows = buildDebtRows(ledgers, { semesterStart: dbDateStr(active.startDate), until });
+    const label = fmtDate(until);
+
+    const main = XLSX.utils.json_to_sheet(toSheetData(rows, label));
+    main['!cols'] = [{ wch: 13 }, { wch: 30 }, { wch: 12 }, { wch: 12 }, { wch: 22 }, { wch: 12 }, { wch: 80 }, { wch: 16 }, { wch: 14 }, { wch: 12 }];
+    const detail = XLSX.utils.json_to_sheet(toDetailData(rows, label));
+    const summary = XLSX.utils.aoa_to_sheet(toSummaryData(rows, ledgers, { semesterName: semester?.name, today, until }));
+    summary['!cols'] = [{ wch: 62 }, { wch: 90 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, main, 'Clases que se deben');
+    XLSX.utils.book_append_sheet(wb, summary, 'Resumen');
+    XLSX.utils.book_append_sheet(wb, detail, 'Detalle');
+    const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="clases-que-se-deben-corte-${until}.xlsx"`);
+    res.send(buffer);
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get('/makeups-progress', requireRole('ADMIN', 'PHYSICAL_TRAINER', 'TEACHER_L'), async (req, res, next) => {
   try {
     const { buildMakeupProgress } = require('../services/makeupProgress');

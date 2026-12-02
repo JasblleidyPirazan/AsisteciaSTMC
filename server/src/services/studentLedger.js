@@ -304,6 +304,21 @@ function buildLedger(input) {
     fechasCalendario: restantes.slice(0, Math.ceil(cubreCalendario)).map((x) => ({ date: x.date, groupCode: groupCode(x.groupId) })),
   };
 
+  // ── oferta: las clases que le da su horario en el semestre (informativo, para
+  // explicar lo que se debe; no cambia ninguna cifra) ──
+  const activeEnrollments = enrollments.filter((e) => e.group?.active);
+  const oferta = {
+    // clases que le tocaron desde su inicio hasta ayer (o hasta hoy si hoy ya tiene registro)
+    pasadas: mineDates(window.from, addDays(from, -1)).length,
+    restantes: restantesEnSemestre,
+    // clases por semana entre todos sus grupos (días que toma)
+    diasPorSemana: activeEnrollments.reduce((acc, e) => acc
+      + (e.weekdays ? e.weekdays.length : DAY_FIELDS.filter((f) => !!e.group?.[f]).length), 0),
+    // primera fecha en que le tocó clase en alguno de sus grupos actuales
+    inicio: activeEnrollments.map((e) => maxDate(e.floor, window.from === FAR_PAST ? null : window.from))
+      .filter(Boolean).sort()[0] || null,
+  };
+
   // ── sinConsolidar ──
   let clasesSinCerrar = 0;
   for (const enr of enrollments) {
@@ -378,6 +393,7 @@ function buildLedger(input) {
     calendario,
     pendientes,
     sinConsolidar,
+    oferta,
     proyeccion,
     asistencia,
     // Fin de semestre confirmado por el admin (nota 73); null si sigue en curso

@@ -313,6 +313,46 @@ describe('GET /api/ledger/makeups-progress', () => {
   });
 });
 
+describe('GET /api/ledger/debt-export', () => {
+  const binary = (r, cb) => {
+    const chunks = []; r.on('data', (c) => chunks.push(c)); r.on('end', () => cb(null, Buffer.concat(chunks)));
+  };
+
+  it('ADMIN descarga el reporte con la fecha de corte', async () => {
+    const res = await get('/debt-export?until=2026-11-30', 'ADMIN').buffer(true).parse(binary);
+    expect(res.status).toBe(200);
+    expect(res.headers['content-disposition']).toContain('clases-que-se-deben-corte-2026-11-30.xlsx');
+    const XLSX = (await import('xlsx')).default;
+    const wb = XLSX.read(res.body);
+    expect(wb.SheetNames).toEqual(['Clases que se deben', 'Resumen', 'Detalle']);
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets['Clases que se deben']);
+    // Aria y Caro deben clases; Beto no tiene paquete
+    const names = rows.map((r) => r.Estudiante);
+    expect(names).toContain('Aria Uscátegui');
+    expect(names).not.toContain('Beto Sin Paquete');
+    const total = rows[rows.length - 1];
+    expect(total.Estudiante).toMatch(/^TOTAL/);
+    expect(total['Las cubre la programación hasta el 30 nov'] + total['Deben convocarse a reponer'])
+      .toBe(total['Clases que le debemos']);
+  });
+
+  it('un corte más temprano deja más clases por convocar', async () => {
+    const XLSX = (await import('xlsx')).default;
+    const read = async (until) => {
+      const res = await get(`/debt-export?until=${until}`, 'ADMIN').buffer(true).parse(binary);
+      const rows = XLSX.utils.sheet_to_json(XLSX.read(res.body).Sheets['Clases que se deben']);
+      return rows.find((r) => r.Estudiante === 'Aria Uscátegui')['Deben convocarse a reponer'];
+    };
+    expect(await read('2026-10-20')).toBeGreaterThan(await read('2026-11-30'));
+  });
+
+  it('valida la fecha y los roles', async () => {
+    expect((await get('/debt-export?until=12-12-2026', 'ADMIN')).status).toBe(400);
+    expect((await get('/debt-export', 'TEACHER')).status).toBe(403);
+    expect((await get('/debt-export', 'RECEPTION')).status).toBe(403);
+  });
+});
+
 describe('GET /api/ledger/pending-export', () => {
   it('ADMIN descarga el Excel', async () => {
     const res = await get('/pending-export', 'ADMIN').buffer(true).parse((r, cb) => {

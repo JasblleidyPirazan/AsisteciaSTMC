@@ -37,15 +37,21 @@ export default function LedgerPage() {
   const [view, setView] = useState('makeups');
   const [groupRows, setGroupRows] = useState(null);
   const [exporting, setExporting] = useState(false);
+  // Fecha de corte del reporte de clases que se deben (por defecto, el fin del semestre)
+  const [until, setUntil] = useState('');
 
   // Excel: matriculados con clases por reposición, por reprogramación y total
-  async function exportPending() {
+  // (o, con `path`, el reporte de clases que se deben hasta la fecha de corte)
+  async function exportPending(path = 'pending-export') {
     setExporting(true);
     try {
       const token = localStorage.getItem('stmc_token');
       const base = import.meta.env.VITE_API_URL || '/api';
-      const res = await fetch(`${base}/ledger/pending-export`, { headers: { Authorization: `Bearer ${token}` } });
-      if (!res.ok) throw new Error('No se pudo generar el Excel');
+      const res = await fetch(`${base}/ledger/${path}`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error || 'No se pudo generar el Excel');
+      }
       const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')?.[1] || 'clases-pendientes.xlsx';
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement('a');
@@ -107,11 +113,26 @@ export default function LedgerPage() {
       <div className="page-header">
         <h1>Reposiciones y reprogramación</h1>
         {!lead && (
-          <button type="button" className="btn btn-secondary btn-sm" onClick={exportPending} disabled={exporting}
-            title="Estudiantes matriculados con sus clases por reposición, por reprogramación y el total"
-            style={{ marginLeft: 'auto' }}>
-            {exporting ? 'Generando…' : '⬇️ Excel de pendientes (matriculados)'}
-          </button>
+          <div className="flex gap-2" style={{ marginLeft: 'auto', flexWrap: 'wrap', alignItems: 'center' }}>
+            <label className="text-sm" title="Hasta qué fecha cuenta la programación regular">
+              Corte{' '}
+              <input type="date" className="form-input" style={{ width: 'auto', display: 'inline-block' }}
+                value={until || String(data?.semester?.endDate || '').slice(0, 10)}
+                onChange={(e) => setUntil(e.target.value)} />
+            </label>
+            <button type="button" className="btn btn-primary btn-sm" disabled={exporting}
+              onClick={() => {
+                const cut = until || String(data?.semester?.endDate || '').slice(0, 10);
+                exportPending(`debt-export${cut ? `?until=${cut}` : ''}`);
+              }}
+              title="Todos los estudiantes a los que se les deben clases: cuántas, por qué, cuántas cubre la programación hasta el corte y cuántas hay que convocar a reponer">
+              {exporting ? 'Generando…' : '⬇️ Clases que se deben'}
+            </button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => exportPending()} disabled={exporting}
+              title="Estudiantes matriculados con sus clases por reposición, por reprogramación y el total">
+              ⬇️ Excel de pendientes (matriculados)
+            </button>
+          </div>
         )}
       </div>
       <div className="page-content">
