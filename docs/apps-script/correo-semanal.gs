@@ -16,6 +16,12 @@
  * tanda de la semana; si no alcanza el cupo del día, la termina al día siguiente
  * sin repetir a nadie (cada envío queda en la hoja "Envíos"). Cuando la tanda
  * termina, no vuelve a enviar hasta la semana siguiente.
+ *
+ * CORREO DE FIN DE SEMESTRE A LOS GRADUADOS (nota 74): funciones al final del
+ * archivo (enviarGraduados, probarGraduados, vistaPreviaGraduados,
+ * configurarGraduados). Usan la misma API_KEY; la URL se deduce de API_URL
+ * (o se fija con la propiedad GRAD_API_URL). Cada estudiante lo recibe UNA sola
+ * vez por semestre: queda registrado en la hoja "Graduados".
  */
 
 const SHEET_NAME = 'Envíos';
@@ -40,9 +46,9 @@ function cfg_() {
 }
 
 // Trae del sistema los correos de hoy.
-function fetchBatch_() {
+function fetchBatch_(url) {
   const c = cfg_();
-  const res = UrlFetchApp.fetch(c.url, { headers: { 'X-Api-Key': c.key }, muteHttpExceptions: true });
+  const res = UrlFetchApp.fetch(url || c.url, { headers: { 'X-Api-Key': c.key }, muteHttpExceptions: true });
   const body = JSON.parse(res.getContentText() || '{}');
   if (res.getResponseCode() !== 200 || !body.success) {
     throw new Error('El sistema respondió ' + res.getResponseCode() + ': ' + (body.error || res.getContentText()));
@@ -156,4 +162,105 @@ function detener() {
     if (t.getHandlerFunction() === 'enviarSemana') ScriptApp.deleteTrigger(t);
   });
   console.log('Envíos automáticos detenidos.');
+}
+
+
+// ─── Correo de fin de semestre a los graduados ─────────────────────────────
+
+const GRAD_SHEET = 'Graduados';
+
+function gradUrl_() {
+  const p = props_();
+  const own = p.getProperty('GRAD_API_URL');
+  if (own) return own;
+  return cfg_().url.replace(/\/weekly-progress\/feed\/?$/, '/graduation/feed');
+}
+
+function gradSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(GRAD_SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(GRAD_SHEET);
+    sh.appendRow(['Clave', 'Enviado', 'Estudiante', 'Correo', 'Asunto', 'Completó el', 'Resultado']);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+// Claves (estudiante|semestre) a las que ya se les envió con éxito
+function gradSent_(sh) {
+  const values = sh.getDataRange().getValues();
+  const done = {};
+  for (let i = 1; i < values.length; i++) if (values[i][6] === 'OK') done[String(values[i][0])] = true;
+  return done;
+}
+
+/** Envía el correo de fin de semestre a los graduados que aún no lo han recibido. */
+function enviarGraduados() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return;
+  try {
+    const sh = gradSheet_();
+    const done = gradSent_(sh);
+    const data = fetchBatch_(gradUrl_());
+    const tz = Session.getScriptTimeZone();
+    let quota = MailApp.getRemainingDailyQuota() - QUOTA_MARGIN;
+    let sent = 0;
+    let pending = 0;
+    for (const r of data.recipients) {
+      const key = r.studentId + '|' + r.semesterId;
+      if (done[key]) continue;
+      if (quota <= 0) { pending++; continue; }
+      let result = 'OK';
+      try {
+        send_(r.to, r);
+        quota--;
+        sent++;
+      } catch (e) {
+        result = 'ERROR: ' + e.message;
+      }
+      sh.appendRow([key, Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm'), r.name, r.to, r.subject, r.graduadoEl || '', result]);
+    }
+    console.log('Graduados: ' + sent + ' enviados hoy, ' + pending + ' quedan para mañana (cupo). Sin correo: ' + data.skipped.length +
+      (data.whatsappConfigured ? '' : ' · OJO: falta el WhatsApp de la Escuela en /admin/config (el correo sale sin botón)'));
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Manda los 3 primeros correos de graduados SOLO a TEST_EMAIL. No marca nada como enviado. */
+function probarGraduados() {
+  const c = cfg_();
+  if (!c.testEmail) throw new Error('Define TEST_EMAIL en las propiedades del script');
+  const data = fetchBatch_(gradUrl_());
+  data.recipients.slice(0, 3).forEach(function (r) { send_(c.testEmail, r, '[PRUEBA para ' + r.to + '] '); });
+  console.log('Enviados ' + Math.min(3, data.recipients.length) + ' de prueba a ' + c.testEmail + '. Graduados sin fecha de fin: ' + data.recipients.length);
+}
+
+/** Solo cuenta a quiénes se les enviaría (y quiénes ya lo recibieron). No envía. */
+function vistaPreviaGraduados() {
+  const done = gradSent_(gradSheet_());
+  const data = fetchBatch_(gradUrl_());
+  data.recipients.forEach(function (r) {
+    console.log((done[r.studentId + '|' + r.semesterId] ? '[ya enviado] ' : '') + r.name + ' → ' + r.to);
+  });
+  console.log('Total: ' + data.recipients.length + ' · Sin correo: ' + data.skipped.length + ' · WhatsApp configurado: ' + data.whatsappConfigured);
+}
+
+/** Opcional: revisa todos los días a las 9 a. m. si hay graduados nuevos y les envía. Correr UNA vez. */
+function configurarGraduados() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'enviarGraduados') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('enviarGraduados').timeBased().everyDays(1).atHour(9).create();
+  gradSheet_();
+  console.log('Listo: enviarGraduados correrá todos los días a las 9 a. m.');
+}
+
+/** Detiene el envío automático a graduados. */
+function detenerGraduados() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'enviarGraduados') ScriptApp.deleteTrigger(t);
+  });
+  console.log('Envío automático a graduados detenido.');
 }

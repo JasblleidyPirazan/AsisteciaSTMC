@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../../api/client';
 import { fmtDate, bogotaTodayStr } from '../../utils/dates';
 import WeeklyEmailPanel from '../../components/WeeklyEmailPanel';
+import GraduationEmailPanel from '../../components/GraduationEmailPanel';
 
 // Agendamiento de reposiciones y reprogramaciones — vista de coordinación (/admin/makeup-booking).
 // Agenda: turnos de las próximas 2 semanas con quién reservó y el profesor.
@@ -277,6 +278,7 @@ export default function MakeupBookingAdminPage() {
             Sugerencias ({data.suggestions.length})
           </button>
           <button {...tabBtn(tab === 'email')} onClick={() => setTab('email')}>📧 Correo semanal</button>
+          <button {...tabBtn(tab === 'gradEmail')} onClick={() => setTab('gradEmail')}>🎓 Correo graduados</button>
         </div>}
 
         {error && <div className="alert alert-error mb-3">{error}</div>}
@@ -529,6 +531,7 @@ export default function MakeupBookingAdminPage() {
         )}
 
         {canManage && tab === 'email' && <WeeklyEmailPanel />}
+        {canManage && tab === 'gradEmail' && <GraduationEmailPanel />}
 
         {canManage && tab === 'suggestions' && (
           <>

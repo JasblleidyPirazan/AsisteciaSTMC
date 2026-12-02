@@ -14,6 +14,7 @@ const EMPTY_CONFIG = {
   rate_5plus_students: '',
   assistant_fixed_rate: '',
   rain_alert_threshold: '',
+  school_whatsapp: '',
   tuition_adult_total: '',
   tuition_child_total: '',
   tuition_plan_classes: '',
@@ -409,6 +410,23 @@ export default function ConfigPage() {
               />
               <span className="text-xs text-gray">
                 Un grupo entra en alerta cuando acumula este número de clases canceladas por lluvia en el semestre.
+              </span>
+            </div>
+          </div>
+
+          <div className="card mb-4">
+            <h3 className="mb-3" style={{ fontSize: '0.9rem' }}>WhatsApp de la Escuela</h3>
+            <div className="form-group">
+              <label className="form-label">Número de WhatsApp de Santa María</label>
+              <input
+                type="tel"
+                className="form-input"
+                value={config.school_whatsapp || ''}
+                onChange={(e) => setConfig({ ...config, school_whatsapp: e.target.value })}
+                placeholder="Ej: 3001234567"
+              />
+              <span className="text-xs text-gray">
+                Lo usa el botón “Renovar por WhatsApp” del correo de fin de semestre a los graduados. Un celular de 10 dígitos se marca con el 57 de Colombia.
               </span>
             </div>
           </div>

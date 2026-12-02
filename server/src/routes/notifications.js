@@ -5,6 +5,10 @@
 // docs/correo-semanal.md). Dos puertas al mismo contenido:
 //   GET /weekly-progress       → vista previa para la coordinación (login ADMIN/Coordinador)
 //   GET /weekly-progress/feed  → para el script de envío; header `X-Api-Key` = NOTIFY_API_KEY
+//
+// Correo de fin de semestre a los graduados sin fecha de fin (nota 74), mismo esquema:
+//   GET /graduation            → vista previa (login ADMIN/Coordinador)
+//   GET /graduation/feed       → para el script de envío (X-Api-Key)
 // Montado SIN authMiddleware global (el feed no tiene usuario): cada ruta se protege aquí.
 const crypto = require('crypto');
 const express = require('express');
@@ -16,7 +20,9 @@ const { loadLedgers } = require('../services/studentLedger');
 const {
   loadBookingConfig, upcomingSlots, canBookAt, newToken, ageAllows,
 } = require('../services/makeupBooking');
-const { buildProgressEmail, isRecipient } = require('../services/progressEmail');
+const {
+  buildProgressEmail, isRecipient, buildGraduationEmail, isGraduationRecipient, renewalWhatsappUrl,
+} = require('../services/progressEmail');
 const { loadProgressInputs } = require('../services/progressReportData');
 
 const router = express.Router();
@@ -138,6 +144,88 @@ async function buildWeeklyBatch({ appUrl, now = new Date() }) {
   return { ...base, recipients, skipped };
 }
 
+/**
+ * Correos de fin de semestre: a los acudientes de los estudiantes 🎓 GRADUADO que
+ * todavía no tienen fecha de fin de semestre. El script de envío los manda una
+ * sola vez por estudiante y semestre (lleva su propio registro).
+ * Devuelve { today, semester, whatsappConfigured, recipients: [...], skipped: [...] }.
+ */
+async function buildGraduationBatch({ now = new Date() } = {}) {
+  const today = bogotaDateStr(now);
+  const { semester, window, ledgers } = await loadLedgers();
+  const targets = ledgers.filter(isGraduationRecipient);
+  const waRow = await prisma.systemConfig.findUnique({ where: { key: 'school_whatsapp' } });
+  const schoolWhatsapp = waRow?.value || '';
+  const base = {
+    today,
+    semester: semester ? { id: semester.id, name: semester.name } : null,
+    whatsappConfigured: !!String(schoolWhatsapp).replace(/\D/g, ''),
+  };
+  if (targets.length === 0) return { ...base, recipients: [], skipped: [] };
+
+  const ids = targets.map((l) => l.studentId);
+  const [students, { recordsBy }] = await Promise.all([
+    prisma.student.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, name: true, email: true, guardianName: true, parentUser: { select: { email: true } } },
+    }),
+    loadProgressInputs({ studentIds: ids, window, today, slots: [] }),
+  ]);
+  const studentById = Object.fromEntries(students.map((st) => [st.id, st]));
+  const recipients = [];
+  const skipped = [];
+  for (const ledger of targets) {
+    const st = studentById[ledger.studentId];
+    if (!st) continue;
+    const to = [st.email, st.parentUser?.email].map((e) => String(e || '').trim()).find((e) => EMAIL_RE.test(e));
+    if (!to) {
+      skipped.push({ studentId: st.id, name: st.name, reason: 'Sin correo registrado' });
+      continue;
+    }
+    const email = buildGraduationEmail({
+      student: st,
+      ledger,
+      records: recordsBy[st.id] || [],
+      whatsappUrl: renewalWhatsappUrl(schoolWhatsapp, st.name),
+      semesterName: semester?.name || null,
+      today,
+    });
+    recipients.push({
+      studentId: st.id,
+      semesterId: semester?.id || null,
+      name: st.name,
+      guardianName: st.guardianName || null,
+      to,
+      graduadoEl: ledger.graduadoEl,
+      ...email,
+    });
+  }
+  recipients.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  skipped.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  return { ...base, recipients, skipped };
+}
+
+router.get('/graduation', authMiddleware, requireRole('ADMIN', 'PHYSICAL_TRAINER'), async (req, res, next) => {
+  try {
+    const data = await buildGraduationBatch();
+    res.json({ success: true, data: { ...data, feedEnabled: !!process.env.NOTIFY_API_KEY } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/graduation/feed', feedLimiter, async (req, res, next) => {
+  try {
+    if (!process.env.NOTIFY_API_KEY) {
+      return res.status(503).json({ success: false, error: 'El envío automático no está configurado (falta NOTIFY_API_KEY)' });
+    }
+    if (!validKey(req.get('x-api-key'))) return res.status(401).json({ success: false, error: 'Clave inválida' });
+    res.json({ success: true, data: await buildGraduationBatch() });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get('/weekly-progress', authMiddleware, requireRole('ADMIN', 'PHYSICAL_TRAINER'), async (req, res, next) => {
   try {
     const data = await buildWeeklyBatch({ appUrl: baseUrl(req) });
@@ -162,3 +250,4 @@ router.get('/weekly-progress/feed', feedLimiter, async (req, res, next) => {
 
 module.exports = router;
 module.exports.buildWeeklyBatch = buildWeeklyBatch;
+module.exports.buildGraduationBatch = buildGraduationBatch;

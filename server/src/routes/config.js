@@ -24,6 +24,8 @@ const CONFIG_KEYS = [
   'makeup_horizon_days',
   'makeup_book_cutoff_hours',
   'makeup_cancel_cutoff_hours',
+  // WhatsApp de la Escuela: botón "Renovar matrícula" del correo de graduados
+  'school_whatsapp',
 ];
 
 const DEFAULTS = {
@@ -42,6 +44,7 @@ const DEFAULTS = {
   makeup_horizon_days: String(DEFAULT_BOOKING_CONFIG.horizonDays),
   makeup_book_cutoff_hours: String(DEFAULT_BOOKING_CONFIG.bookCutoffHours),
   makeup_cancel_cutoff_hours: String(DEFAULT_BOOKING_CONFIG.cancelCutoffHours),
+  school_whatsapp: '',
 };
 
 // Límites de las reglas de agendamiento (mismos que `resolveBookingConfig`)
@@ -51,6 +54,13 @@ const MAKEUP_LIMITS = {
 };
 
 function invalidMakeupValue(key, value) {
+  if (key === 'school_whatsapp') {
+    const digits = String(value || '').replace(/\D/g, '');
+    if (String(value || '').trim() && (digits.length < 7 || digits.length > 15)) {
+      return 'El WhatsApp de la Escuela debe tener entre 7 y 15 dígitos (o quedar vacío)';
+    }
+    return null;
+  }
   if (key === 'makeup_slots') {
     let parsed;
     try { parsed = typeof value === 'string' ? JSON.parse(value) : value; } catch { return 'makeup_slots debe ser una lista válida de turnos'; }

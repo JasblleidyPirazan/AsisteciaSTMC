@@ -159,10 +159,12 @@ function buildLedger(input) {
   const recordedSessionIds = new Set(records.map((r) => r.session.id).filter(Boolean));
   const noStudentsSessions = sessions.filter((s) =>
     s.kind === 'REGULAR' && s.status === 'CANCELADA' && s.cancellationCategory === 'SIN_ESTUDIANTES');
+  const sinEstudiantesItems = [];
   for (const s of noStudentsSessions) {
     const enr = enrollmentOf(s.groupId);
     if (enr && isMine(enr, s.date) && !recordedSessionIds.has(s.id)) {
       events.push({ date: s.date, units: 1, kind: 'ausentes' });
+      sinEstudiantesItems.push({ date: s.date, groupCode: groupCode(s.groupId) });
     }
   }
   const sumKind = (kind) => events.filter((e) => e.kind === kind).reduce((acc, e) => acc + e.units, 0);
@@ -173,6 +175,8 @@ function buildLedger(input) {
     reposicionesVistas: round1(sumKind('reposiciones')),
     total: consumidasTotal,
     excedente: Math.max(0, round1(consumidasTotal - paquete.total)),
+    // Las clases derivadas de D2 (sin registro), para que el detalle clase a clase las muestre
+    sinEstudiantesItems: sinEstudiantesItems.sort((a, b) => a.date.localeCompare(b.date)),
   };
 
   // ── noConsumen ──
