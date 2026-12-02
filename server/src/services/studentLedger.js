@@ -92,6 +92,8 @@ function buildLedger(input) {
     // null o lista vacía = todos los días del grupo
     weekdays: Array.isArray(e.weekdays) && e.weekdays.length > 0 ? e.weekdays : null,
     floor: maxDate(ds(e.enrolledAt), ds(e.group?.createdAt), classesStart),
+    // Matrícula cerrada por fin de semestre (nota 73): le tocan clases solo hasta esa fecha
+    until: ds(e.endedAt) || null,
   }));
   const enrollmentOf = (groupId) => enrollments.find((e) => e.groupId === groupId);
   const groupCode = (groupId) => enrollmentOf(groupId)?.group?.code ?? null;
@@ -106,6 +108,7 @@ function buildLedger(input) {
     !!enr.group?.active
     && takesDay(enr, date)
     && date >= enr.floor
+    && (enr.until === null || date <= enr.until)
     && !suspended(date)
     && (ignoreExclusions || !exclusions.has(date));
 
@@ -373,6 +376,14 @@ function buildLedger(input) {
     sinConsolidar,
     proyeccion,
     asistencia,
+    // Fin de semestre confirmado por el admin (nota 73); null si sigue en curso
+    finSemestre: input.finSemestre ? {
+      fecha: ds(input.finSemestre.endDate),
+      grupos: (input.finSemestre.groups || []).map((g) => g?.code).filter(Boolean),
+      confirmadoPor: input.finSemestre.confirmedByName || null,
+      confirmadoEl: input.finSemestre.createdAt || null,
+      nota: input.finSemestre.note || null,
+    } : null,
     // Se conserva para que la ruta lo quite a los roles sin acceso económico
     tuition: { totalPaid, expectedTotal },
   };
@@ -466,10 +477,59 @@ function ledgerBrief(l) {
     },
     reposicion: { derecho: l.reposicion.derecho, pendientes: l.reposicion.pendientes, porAgendar: l.reposicion.porAgendar },
     graduadoEl: l.graduadoEl,
+    finSemestre: l.finSemestre ? { fecha: l.finSemestre.fecha, grupos: l.finSemestre.grupos } : null,
   };
 }
 
 // ─── Cargador ─────────────────────────────────────────────────────────────
+
+/**
+ * Foto de las matrículas que se guarda al confirmar el fin de semestre (nota 73):
+ * lo necesario para que `buildLedger` siga calculando igual lo que pasó hasta la
+ * fecha de fin aunque el estudiante ya no esté en el grupo (y aunque el grupo
+ * cambie de horario después).
+ */
+function enrollmentSnapshot(enrollments) {
+  return (enrollments || []).map((e) => ({
+    groupId: e.groupId,
+    code: e.group?.code ?? null,
+    enrollmentType: e.enrollmentType,
+    enrolledAt: e.enrolledAt,
+    weekdays: Array.isArray(e.weekdays) && e.weekdays.length > 0 ? e.weekdays : null,
+    group: e.group ? {
+      id: e.group.id ?? e.groupId,
+      code: e.group.code ?? null,
+      active: true,
+      createdAt: e.group.createdAt ?? null,
+      ballLevel: e.group.ballLevel ?? null,
+      professor: e.group.professor?.name ?? null,
+      ...Object.fromEntries(DAY_FIELDS.map((f) => [f, !!e.group[f]])),
+    } : null,
+  }));
+}
+
+/**
+ * Matrículas que lee el ledger de un estudiante: las actuales y, si tiene fin de
+ * semestre en el semestre cargado, las de la foto que ya no tiene (con `endedAt`).
+ * Si volvió a un grupo de la foto, manda la matrícula actual.
+ */
+function enrollmentsForLedger(st) {
+  const current = st.enrollments || [];
+  const end = (st.semesterEnds || [])[0];
+  if (!end || !Array.isArray(end.groups)) return current;
+  const currentIds = new Set(current.map((e) => e.groupId));
+  const closed = end.groups
+    .filter((g) => g && g.groupId && !currentIds.has(g.groupId))
+    .map((g) => ({
+      groupId: g.groupId,
+      enrollmentType: g.enrollmentType || 'PRIMARY',
+      enrolledAt: g.enrolledAt,
+      weekdays: g.weekdays,
+      endedAt: end.endDate,
+      group: g.group ? { ...g.group, professor: g.group.professor ? { name: g.group.professor } : null } : null,
+    }));
+  return [...current, ...closed];
+}
 
 /**
  * Lee de la base de datos todo lo que `buildLedger` necesita, en una sola
@@ -512,13 +572,21 @@ async function loadLedgers({ studentIds = null, groupIds = null, semester = null
   if (groupIds) where.enrollments = { some: { groupId: { in: groupIds } } };
   const students = await prisma.student.findMany({
     where,
-    include: { enrollments: { include: { group: { include: { professor: { select: { name: true } } } } } } },
+    include: {
+      enrollments: { include: { group: { include: { professor: { select: { name: true } } } } } },
+      // Fin de semestre de ESTE semestre (nota 73): trae la foto de sus matrículas
+      semesterEnds: { where: { semesterId: active.id } },
+    },
     orderBy: { name: 'asc' },
   });
   if (students.length === 0) return empty;
 
+  // Matrículas que cuentan para el ledger = las actuales + las cerradas por fin de
+  // semestre (de la foto guardada, válidas hasta la fecha de fin), para que el
+  // histórico no cambie al quitarlo de los grupos.
+  const ledgerEnrollments = new Map(students.map((st) => [st.id, enrollmentsForLedger(st)]));
   const ids = students.map((st) => st.id);
-  const allGroupIds = [...new Set(students.flatMap((st) => st.enrollments.map((e) => e.groupId)))];
+  const allGroupIds = [...new Set([...ledgerEnrollments.values()].flatMap((list) => list.map((e) => e.groupId)))];
   const dateFilter = { gte: new Date(`${window.from}T00:00:00.000Z`) };
   if (window.to) dateFilter.lt = new Date(`${window.to}T00:00:00.000Z`);
 
@@ -555,11 +623,13 @@ async function loadLedgers({ studentIds = null, groupIds = null, semester = null
   const todayDate = new Date(`${today}T00:00:00.000Z`);
 
   const ledgers = students.map((st) => {
+    const enrollments = ledgerEnrollments.get(st.id);
     const ledger = buildLedger({
       student: st,
-      enrollments: st.enrollments,
+      enrollments,
+      finSemestre: (st.semesterEnds || [])[0] || null,
       records: recordsByStudent[st.id] || [],
-      sessions: st.enrollments.flatMap((e) => sessionsByGroup[e.groupId] || []),
+      sessions: enrollments.flatMap((e) => sessionsByGroup[e.groupId] || []),
       scheduled: (scheduledByStudent[st.id] || []).map((x) => ({ ...x.session, reprogramming: !!x.reprogramming })),
       exclusions,
       window,
@@ -591,4 +661,7 @@ async function loadLedgers({ studentIds = null, groupIds = null, semester = null
   return { ...empty, tuitionConfig: cfg, ledgers };
 }
 
-module.exports = { buildLedger, deriveStatus, ledgerBrief, summarizeLedgers, loadLedgers, SEARCH_DAYS };
+module.exports = {
+  buildLedger, deriveStatus, ledgerBrief, summarizeLedgers, loadLedgers, SEARCH_DAYS,
+  enrollmentSnapshot, enrollmentsForLedger,
+};

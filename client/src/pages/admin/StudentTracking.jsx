@@ -59,6 +59,9 @@ export default function StudentTracking() {
   const [groupFilter, setGroupFilter] = useState('');
   const [levelFilter, setLevelFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  // Quien tiene fecha de fin de semestre ya salió de sus grupos (nota 73): queda
+  // como registro histórico, oculto por defecto
+  const [showEnded, setShowEnded] = useState(false);
   const [sort, setSort] = useState({ key: 'name', dir: 'asc' });
   const [exporting, setExporting] = useState(false);
   const [detail, setDetail] = useState(null); // { row, records, loading }
@@ -92,6 +95,7 @@ export default function StudentTracking() {
       if (groupFilter && r.groupCode !== groupFilter) return false;
       if (levelFilter && r.groupLevel !== levelFilter) return false;
       if (statusFilter && r.studentStatus !== statusFilter) return false;
+      if (!showEnded && r.semesterEndedOn) return false;
       if (needle && !`${r.name} ${r.document || ''} ${r.groupCode || ''}`.toLowerCase().includes(needle)) return false;
       return true;
     });
@@ -102,7 +106,8 @@ export default function StudentTracking() {
       if (typeof va === 'number' || typeof vb === 'number') return ((va ?? -1) - (vb ?? -1)) * mul;
       return String(va || '').localeCompare(String(vb || ''), 'es', { numeric: true, sensitivity: 'base' }) * mul;
     });
-  }, [decorated, q, groupFilter, levelFilter, statusFilter, sort]);
+  }, [decorated, q, groupFilter, levelFilter, statusFilter, showEnded, sort]);
+  const endedCount = useMemo(() => rows.filter((r) => r.semesterEndedOn).length, [rows]);
 
   const totals = useMemo(() => visible.reduce((t, r) => ({
     acquired: t.acquired + r.acquired, present: t.present + r.present, absent: t.absent + r.absent,
@@ -217,6 +222,13 @@ export default function StudentTracking() {
             <option value="">Todos los estados</option>
             {Object.entries(STUDENT_STATUS).map(([k, m]) => <option key={k} value={k}>{m.icon} {m.label}</option>)}
           </select>
+          {endedCount > 0 && (
+            <label className="text-xs" style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
+              title="Estudiantes que completaron su paquete y se retiraron: ya no están en grupos">
+              <input type="checkbox" checked={showEnded} onChange={(e) => setShowEnded(e.target.checked)} />
+              Incluir con fin de semestre ({endedCount})
+            </label>
+          )}
           {(q || groupFilter || levelFilter || statusFilter) && (
             <button className="btn btn-ghost" style={{ minHeight: 36, fontSize: '0.82rem', padding: '0 10px' }}
               onClick={() => { setQ(''); setGroupFilter(''); setLevelFilter(''); setStatusFilter(''); }}>
@@ -262,6 +274,7 @@ export default function StudentTracking() {
                       <StudentStatusIcon status={r.studentStatus} missingBirthDate={r.missingBirthDate} />
                       {r.name}
                       {r.studentStatus === 'GRADUADO' && <span title="Graduado" style={{ marginLeft: 4 }}>🎓</span>}
+                      {r.semesterEndedOn && <span title={`Fin de semestre ${r.semesterEndedOn}: ya no está en grupos`} style={{ marginLeft: 4 }}>🏁</span>}
                     </td>
                     <td className="text-sm" style={{ whiteSpace: 'nowrap' }}>
                       {r.groupCode || <span className="text-gray">Sin grupo</span>}
@@ -317,6 +330,7 @@ export default function StudentTracking() {
                       <StudentStatusIcon status={r.studentStatus} missingBirthDate={r.missingBirthDate} />
                       {r.name}
                       {r.studentStatus === 'GRADUADO' && <span title="Graduado" style={{ marginLeft: 4 }}>🎓</span>}
+                      {r.semesterEndedOn && <span title={`Fin de semestre ${r.semesterEndedOn}: ya no está en grupos`} style={{ marginLeft: 4 }}>🏁</span>}
                     </div>
                     <div className="text-xs text-gray">
                       {r.groupCode || 'Sin grupo'}{r.document ? ` · ${r.document}` : ''}
