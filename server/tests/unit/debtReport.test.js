@@ -78,9 +78,10 @@ describe('buildDebtRows', () => {
     // Su horario (pasadas + festivo + restantes) es menor que 50
     expect(r.causes.horario).toBe(l.oferta.pasadas + 1 + l.oferta.restantes);
     expect(r.causes.noCaben).toBe(50 - r.causes.horario);
-    expect(r.explanation).toContain('no caben en su horario');
-    expect(r.explanation).toContain('trae 10 clases del semestre anterior');
-    expect(r.explanation).toContain('30 nov');
+    expect(r.explanation).toContain('(40 de este semestre + 10 del semestre anterior)');
+    expect(r.explanation).toContain(`= le debemos ${r.total}`);
+    expect(r.explanation).toContain(`${r.causes.noCaben} que no caben en su horario hasta el 30 nov`);
+    expect(r.explanation).toContain('trae clases del semestre anterior');
     // Lo que no cabe hay que convocarlo
     expect(r.convocar).toBeGreaterThanOrEqual(r.causes.noCaben);
   });
@@ -88,14 +89,18 @@ describe('buildDebtRows', () => {
   it('explica inicio tarde y 1 vez por semana', () => {
     const [r] = buildDebtRows([ledgerFor({ start: '2026-09-14', weekdays: [1] })], OPTS);
     expect(r.causes.lateStart).toBe(true);
-    expect(r.explanation).toContain('empezó tarde (14 sep)');
+    expect(r.explanation).toMatch(/^Inicio clases 14 sep\./);
+    expect(r.explanation).toContain('empezó tarde');
     expect(r.explanation).toContain('viene solo 1 vez por semana');
   });
 
   it('explica las faltas justificadas y el festivo', () => {
     const [r] = buildDebtRows([ledgerFor({ acquired: 20, justified: 3 })], OPTS);
     expect(r.causes.noCaben).toBe(0);
-    expect(r.explanation).toMatch(/^3 faltas justificadas; 1 festivo o receso\.$/);
+    expect(r.explanation).toBe(
+      `Inicio clases 3 ago. Tiene 20 clases − recibió ${20 - r.total} = le debemos ${r.total}. `
+      + 'Motivos: 3 faltas justificadas y 1 que no vio por festivos y recesos.',
+    );
   });
 
   it('deja fuera a quien no debe, a prueba e inactivos', () => {
