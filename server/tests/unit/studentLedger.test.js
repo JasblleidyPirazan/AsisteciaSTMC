@@ -104,7 +104,9 @@ describe('buildLedger — Caso A: Aria (caso completo)', () => {
     expect(l.pendientes).toMatchObject({ total: 23, restantesEnSemestre: 13, cubreCalendario: 13, agendadasAplicadas: 1, porAgendar: 2, deficit: 7, from: '2026-10-15' });
   });
   it('sinConsolidar: la clase del 14 de octubre sin cerrar', () => {
-    expect(l.sinConsolidar).toEqual({ clases: 1, conflictos: 0 });
+    expect(l.sinConsolidar).toEqual({
+      clases: 1, conflictos: 0, items: [{ date: '2026-10-14', groupId: 'g1', groupCode: 'G1' }],
+    });
   });
   it('asistencia: 13 presentes, 3 faltas, 81 %', () => {
     expect(l.asistencia).toEqual({ presentes: 13, faltas: 3, justificadas: 2, tasa: 81 });

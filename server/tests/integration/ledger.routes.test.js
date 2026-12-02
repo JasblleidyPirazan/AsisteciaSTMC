@@ -324,7 +324,13 @@ describe('GET /api/ledger/debt-export', () => {
     expect(res.headers['content-disposition']).toContain('clases-que-se-deben-corte-2026-11-30.xlsx');
     const XLSX = (await import('xlsx')).default;
     const wb = XLSX.read(res.body);
-    expect(wb.SheetNames).toEqual(['Clases que se deben', 'Resumen', 'Detalle']);
+    expect(wb.SheetNames).toEqual(['Clases que se deben', 'Resumen', 'Detalle', 'Clases sin reporte']);
+    // Aria tiene casi nada reportado: sus clases de lun/mié aparecen sin reporte
+    const unclosed = XLSX.utils.sheet_to_json(wb.Sheets['Clases sin reporte']);
+    expect(unclosed.length).toBeGreaterThan(0);
+    expect(unclosed[0].Grupo).toBe('G1');
+    expect(unclosed[0].Estudiantes).toContain('Aria Uscátegui');
+    expect(unclosed.map((r) => r.Fecha)).not.toContain('2026-08-03'); // esa sí se dictó
     const rows = XLSX.utils.sheet_to_json(wb.Sheets['Clases que se deben']);
     // Aria y Caro deben clases; Beto no tiene paquete
     const names = rows.map((r) => r.Estudiante);

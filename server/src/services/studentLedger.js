@@ -320,14 +320,18 @@ function buildLedger(input) {
   };
 
   // ── sinConsolidar ──
-  let clasesSinCerrar = 0;
+  const sinCerrarItems = [];
   for (const enr of enrollments) {
     for (let d = maxDate(enr.floor, window.from); d <= today; d = addDays(d, 1)) {
-      if (isMine(enr, d) && !heldOn(enr.groupId, d)) clasesSinCerrar += 1;
+      if (isMine(enr, d) && !heldOn(enr.groupId, d)) {
+        sinCerrarItems.push({ date: d, groupId: enr.groupId, groupCode: enr.group?.code ?? null });
+      }
     }
   }
   const sinConsolidar = {
-    clases: clasesSinCerrar,
+    clases: sinCerrarItems.length,
+    // cuáles son (grupo y fecha), para el reporte de clases que se deben
+    items: sinCerrarItems.sort((a, b) => a.date.localeCompare(b.date)),
     conflictos: sessions.filter((s) => {
       if (s.consolidationStatus !== 'MISMATCH') return false;
       const enr = enrollmentOf(s.groupId);

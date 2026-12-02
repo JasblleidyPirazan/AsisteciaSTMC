@@ -134,3 +134,39 @@ describe('hojas del Excel', () => {
     expect(map['Estudiantes a los que se les deben clases']).toBe(2);
   });
 });
+
+describe('clases sin reporte cerrado', () => {
+  const { buildUnclosedRows, unclosedReason, toUnclosedData, UNCLOSED_REASON } = require('../../src/services/debtReport');
+
+  it('explica qué falta en cada clase', () => {
+    expect(unclosedReason(null)).toBe(UNCLOSED_REASON.NONE);
+    expect(unclosedReason({ reports: [] })).toBe(UNCLOSED_REASON.NONE);
+    expect(unclosedReason({ reports: [{ reporterType: 'PROFESSOR' }] })).toBe(UNCLOSED_REASON.NEEDS_COORDINATOR);
+    expect(unclosedReason({ reports: [{ reporterType: 'COORDINATOR' }] })).toBe(UNCLOSED_REASON.NEEDS_PROFESSOR);
+    expect(unclosedReason({ consolidationStatus: 'MISMATCH', reports: [{ reporterType: 'PROFESSOR' }, { reporterType: 'COORDINATOR' }] }))
+      .toBe(UNCLOSED_REASON.MISMATCH);
+  });
+
+  it('una fila por grupo y fecha con los estudiantes afectados', () => {
+    // Nada reportado: todas sus clases pasadas quedan sin cerrar
+    const a = ledgerFor({ status: 'PROGRAMADA' });
+    const b = ledgerFor({ id: 'st2', name: 'Beto', status: 'PROGRAMADA' });
+    expect(a.sinConsolidar.items.length).toBe(a.sinConsolidar.clases);
+    const first = a.sinConsolidar.items[0];
+    const rows = buildUnclosedRows([a, b], {
+      sessions: { [`g1|${first.date}`]: { reports: [{ reporterType: 'PROFESSOR' }] } },
+      groups: { g1: { code: 'G1', professor: 'Ricardo' } },
+    });
+    expect(rows.length).toBe(a.sinConsolidar.clases);
+    expect(rows[0]).toMatchObject({ date: first.date, groupCode: 'G1', professor: 'Ricardo', students: ['Aria', 'Beto'] });
+    expect(rows[0].reason).toBe(UNCLOSED_REASON.NEEDS_COORDINATOR);
+    expect(rows[1].reason).toBe(UNCLOSED_REASON.NONE);
+    const sheet = toUnclosedData(rows);
+    expect(sheet[0]).toMatchObject({ Día: 'Lunes', 'Estudiantes afectados': 2, Estudiantes: 'Aria, Beto' });
+  });
+
+  it('sin clases pendientes deja un aviso', () => {
+    expect(buildUnclosedRows([ledgerFor()])).toEqual([]);
+    expect(toUnclosedData([])).toEqual([{ Fecha: 'No hay clases sin reporte cerrado' }]);
+  });
+});
