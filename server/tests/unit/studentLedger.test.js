@@ -83,7 +83,10 @@ describe('buildLedger — Caso A: Aria (caso completo)', () => {
     expect(held).toHaveLength(17);
   });
   it('consumidas', () => {
-    expect(l.consumidas).toEqual({ presentes: 12, ausentes: 4, reposicionesVistas: 1, total: 17, excedente: 0 });
+    expect(l.consumidas).toEqual({
+      presentes: 12, ausentes: 4, reposicionesVistas: 1, total: 17, excedente: 0,
+      sinEstudiantesItems: [{ date: '2026-09-16', groupCode: 'G1' }],
+    });
   });
   it('noConsumen', () => {
     expect(l.noConsumen).toEqual({ justificadas: 2, na: 1 });

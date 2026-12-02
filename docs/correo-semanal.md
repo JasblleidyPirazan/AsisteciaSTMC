@@ -84,6 +84,41 @@ Si la tanda de la semana supera el cupo del día, el script envía lo que puede 
 correo con su semana). Cuando la tanda termina, no vuelve a enviar hasta la
 siguiente semana.
 
+## Correo de fin de semestre a los graduados
+
+Para los acudientes de los estudiantes **🎓 graduados** (completaron su paquete)
+que **todavía no tienen fecha de fin de semestre**. El correo:
+
+- avisa que el estudiante terminó el semestre (con la fecha en que completó el paquete);
+- trae el **reporte detallado**: avance, asistencia y detalle clase a clase;
+- agradece por hacer parte de la Escuela;
+- invita a **renovar la matrícula para el próximo semestre con el valor de 2026**,
+  con un botón **"Renovar por WhatsApp"** que abre el chat de la Escuela con el
+  mensaje listo ("Hola, quiero renovar la matrícula de …");
+- cierra diciendo que, si tienen inquietudes sobre el detalle de las clases,
+  pueden **responder el correo** (llega a `REPLY_TO` si está definido).
+
+**Antes de enviar:** en `/admin/config` → **WhatsApp de la Escuela**, escribe el
+número de Santa María. Sin él, el correo sale sin el botón (dice "comunícate con
+el Club").
+
+**Vista previa:** `/admin/makeup-booking` → pestaña **🎓 Correo graduados**.
+
+**Envío** (mismo script de Google, mismas propiedades; la dirección del feed se
+deduce de `API_URL`, o se fija con la propiedad `GRAD_API_URL`):
+
+| Función | Qué hace |
+|---|---|
+| `vistaPreviaGraduados` | Lista a quién se le enviaría y a quién ya se le envió. No envía. |
+| `probarGraduados` | Manda 3 correos de prueba a `TEST_EMAIL`. |
+| `enviarGraduados` | Envía a los graduados que aún no lo han recibido. |
+| `configurarGraduados` | (Opcional) lo corre solo todos los días a las 9 a. m. |
+| `detenerGraduados` | Quita ese envío diario. |
+
+Cada estudiante lo recibe **una sola vez por semestre**: el script lo anota en la
+hoja **"Graduados"** (clave estudiante|semestre) y no lo repite. Cuando al
+estudiante se le registra la fecha de fin de semestre deja de aparecer en la lista.
+
 ## Si más adelante se quiere otro servicio
 
 El feed sirve a cualquier remitente. Alternativas, de menor a mayor cambio:
@@ -100,3 +135,4 @@ El feed sirve a cualquier remitente. Alternativas, de menor a mayor cambio:
 - Rutas: `server/src/routes/notifications.js` — `GET /api/notifications/weekly-progress` (ADMIN/Coordinador) y `/feed` (`X-Api-Key`).
 - Vista previa: `client/src/components/WeeklyEmailPanel.jsx`.
 - Tests: `server/tests/unit/progressEmail.test.js`, `server/tests/integration/notifications.test.js`.
+- Correo de graduados: `buildGraduationEmail`, `isGraduationRecipient`, `renewalWhatsappUrl` (mismo archivo); rutas `GET /api/notifications/graduation` y `/graduation/feed`; vista previa `client/src/components/GraduationEmailPanel.jsx`; tests `server/tests/unit/graduationEmail.test.js`.

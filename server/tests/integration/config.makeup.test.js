@@ -47,6 +47,17 @@ describe('PUT /config — reglas de agendamiento de reposiciones', () => {
     expect(prismaMock.systemConfig.upsert).not.toHaveBeenCalled();
   });
 
+  it('WhatsApp de la Escuela: acepta un número o vacío, rechaza basura (nota 74)', async () => {
+    const ok = await request(app).put('/api/config').set('Authorization', authAs('ADMIN')).send({ school_whatsapp: '300 123 4567' });
+    expect(ok.status).toBe(200);
+    const saved = prismaMock.systemConfig.upsert.mock.calls.find((c) => c[0].where.key === 'school_whatsapp')[0].create.value;
+    expect(saved).toBe('300 123 4567');
+    expect((await request(app).put('/api/config').set('Authorization', authAs('ADMIN')).send({ school_whatsapp: '' })).status).toBe(200);
+    const bad = await request(app).put('/api/config').set('Authorization', authAs('ADMIN')).send({ school_whatsapp: 'abc12' });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error).toContain('WhatsApp');
+  });
+
   it('solo ADMIN puede cambiarlas', async () => {
     const res = await request(app).put('/api/config').set('Authorization', authAs('PHYSICAL_TRAINER')).send({ makeup_capacity: 4 });
     expect(res.status).toBe(403);

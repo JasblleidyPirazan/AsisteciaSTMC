@@ -64,6 +64,14 @@ describe('classRows', () => {
   });
 });
 
+describe('classRows — canceladas sin estudiantes (D2)', () => {
+  it('aparecen en el detalle como clase recibida, así las cuentas cuadran', () => {
+    const rows = classRows({ ledger: ledger({ consumidas: { total: 12, sinEstudiantesItems: [{ date: '2026-10-12', groupCode: 'LMV1' }] } }), records });
+    const row = rows.find((r) => r.date === '2026-10-12');
+    expect(row).toMatchObject({ label: 'LMV1', mark: 'Cancelada: no llegaron estudiantes', effect: 'Cuenta como clase recibida' });
+  });
+});
+
 describe('buildProgressEmail', () => {
   const base = {
     student: { name: 'Ana María Pérez', guardianName: 'Laura <Pérez>' },

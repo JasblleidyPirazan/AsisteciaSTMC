@@ -49,7 +49,8 @@ const plural = (n, one, many) => `${fmtN(n)} ${n === 1 ? one : many}`;
 
 /**
  * Filas del detalle clase a clase: registros de asistencia + clases canceladas
- * que dan reposición (no tienen registro) + festivos y recesos. Más reciente primero.
+ * que dan reposición (no tienen registro) + canceladas porque no llegaron
+ * estudiantes (D2: consumen, sin registro) + festivos y recesos. Más reciente primero.
  *   records: [{ date, kind, attendanceType, status, groupCode, title, units }]
  */
 function classRows({ ledger, records = [] }) {
@@ -85,6 +86,16 @@ function classRows({ ledger, records = [] }) {
       mark: it.type === 'RAIN' ? 'Cancelada por lluvia' : 'Cancelada por la Escuela',
       effect: 'Da derecho a reposición',
       tone: 'repo',
+    });
+  }
+  // D2: cancelada porque no llegaron estudiantes — cuenta como clase recibida (sin registro)
+  for (const it of ledger.consumidas?.sinEstudiantesItems || []) {
+    rows.push({
+      date: it.date,
+      label: it.groupCode || 'Clase',
+      mark: 'Cancelada: no llegaron estudiantes',
+      effect: 'Cuenta como clase recibida',
+      tone: 'bad',
     });
   }
   for (const it of ledger.calendario?.items || []) {
@@ -320,13 +331,13 @@ function identLine(student = {}, ledger = {}) {
 }
 
 // Tabla (no flex) para que el encabezado se vea igual en el correo y al imprimir
-function headerHtml({ schoolName, semesterName, today, name, ident }) {
+function headerHtml({ schoolName, semesterName, today, name, ident, title = null }) {
   return `
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-bottom:2px solid ${C.indigo};margin-bottom:12px;"><tr>
     <td style="padding:0 0 6px;font-size:12px;font-weight:700;color:${C.indigo};">🎾 ${esc(schoolName)}</td>
     <td align="right" style="padding:0 0 6px;font-size:12px;color:${C.muted};">${semesterName ? `Semestre ${esc(semesterName)} · ` : ''}corte al ${esc(longDate(today))}</td>
   </tr></table>
-  <h1 style="font-size:20px;margin:0;color:${C.navy};">Avance de clases de ${esc(name)}</h1>
+  <h1 style="font-size:20px;margin:0;color:${C.navy};">${esc(title || `Avance de clases de ${name}`)}</h1>
   ${ident ? `<div style="font-size:12px;color:${C.muted};margin:2px 0 8px;">${esc(ident)}</div>` : ''}`;
 }
 
@@ -471,6 +482,118 @@ function buildStudentFicha({
 </section>`;
 }
 
+// ─── Correo de fin de semestre a los graduados (nota 74) ─────────────────
+
+const RENEWAL_TEXT = 'Te invitamos a renovar la matrícula para el próximo semestre con el valor de 2026.';
+const GRADUATION_QUESTIONS = 'Si tienes inquietudes respecto al detalle de las clases, puedes responder este correo y con gusto lo revisamos.';
+
+// Enlace wa.me al WhatsApp de la Escuela con el mensaje de renovación listo.
+function renewalWhatsappUrl(schoolWhatsapp, studentName) {
+  const digits = String(schoolWhatsapp || '').replace(/\D/g, '');
+  if (!digits) return null;
+  const number = digits.length === 10 && digits.startsWith('3') ? `57${digits}` : digits;
+  const msg = `Hola, quiero renovar la matrícula de ${studentName} para el próximo semestre.`;
+  return `https://wa.me/${number}?text=${encodeURIComponent(msg)}`;
+}
+
+function asistenciaHtml(ledger) {
+  const a = ledger.asistencia || {};
+  const box = (value, label, color = C.navy) => `
+    <td align="center" style="padding:10px 4px;background:${C.panel};border-radius:8px;">
+      <div style="font-size:20px;font-weight:700;color:${color};">${esc(value)}</div>
+      <div style="font-size:12px;color:${C.muted};">${esc(label)}</div>
+    </td>`;
+  return `
+  <h2 style="font-size:16px;margin:12px 0 6px;">🎾 Asistencia</h2>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="6"><tr>
+    ${box(fmtN(a.presentes || 0), 'asistencias', C.greenText)}${box(fmtN(a.faltas || 0), 'faltas', C.red)}${box(fmtN(a.justificadas || 0), 'justificadas', C.amber)}${box(a.tasa != null ? `${a.tasa} %` : '—', 'de asistencia')}
+  </tr></table>`;
+}
+
+/**
+ * Correo a los acudientes de un estudiante que completó su paquete (🎓 GRADUADO)
+ * y todavía no tiene fecha de fin de semestre: le avisa que terminó, le manda el
+ * reporte detallado (avance, asistencia y detalle clase a clase), le agradece y
+ * lo invita a renovar con el valor de 2026 (botón al WhatsApp de la Escuela).
+ *   whatsappUrl: enlace wa.me (renewalWhatsappUrl); sin él, el texto pide comunicarse con el Club
+ */
+function buildGraduationEmail({
+  student, ledger, records = [], whatsappUrl = null,
+  schoolName = SCHOOL, semesterName = null, today,
+}) {
+  const name = student.name;
+  const firstName = String(name).trim().split(/\s+/)[0];
+  const greeting = student.guardianName ? `Hola, ${student.guardianName}:` : 'Hola:';
+  const p = reportParts({ ledger, records });
+  const ident = identLine(student, ledger);
+  const when = ledger.graduadoEl ? longDate(ledger.graduadoEl) : null;
+  const semesterTxt = semesterName ? `el semestre ${semesterName}` : 'su semestre';
+  const subject = `🎓 ${firstName} terminó ${semesterTxt} en la ${schoolName}`;
+  const finished = `${firstName} completó su paquete de ${plural(p.paid, 'clase', 'clases')}${when ? ` el ${when}` : ''}. Con esto termina ${semesterTxt}.`;
+  const thanks = `Muchas gracias por hacer parte de la ${schoolName} y por confiarnos el proceso de ${firstName} en el tenis.`;
+  const a = ledger.asistencia || {};
+
+  const text = [
+    greeting,
+    '',
+    finished,
+    ident || null,
+    '',
+    thanks,
+    '',
+    `RENOVACIÓN: ${RENEWAL_TEXT}`,
+    whatsappUrl ? `Escríbenos por WhatsApp: ${whatsappUrl}` : 'Comunícate con el Club para separar su cupo.',
+    '',
+    `AVANCE: ${fmtN(p.seen)} de ${fmtN(p.paid)} clases (${p.pct} %).`,
+    `ASISTENCIA: ${fmtN(a.presentes || 0)} asistencias, ${fmtN(a.faltas || 0)} faltas, ${fmtN(a.justificadas || 0)} justificadas${a.tasa != null ? ` (${a.tasa} % de asistencia)` : ''}.`,
+    '',
+    'DETALLE DE CLASES:',
+    ...p.rows.map((r) => `- ${shortDate(r.date)} · ${r.label} · ${r.mark} · ${r.effect}`),
+    '',
+    GRADUATION_QUESTIONS,
+    '',
+    schoolName,
+  ].filter((l) => l !== null).join('\n');
+
+  const renewal = `
+  <div style="margin:16px 0;padding:16px;background:${C.panel};border-radius:10px;border-left:4px solid ${C.green};">
+    <p style="margin:0 0 6px;font-size:15px;font-weight:700;color:${C.navy};">📅 Próximo semestre</p>
+    <p style="margin:0;font-size:14px;">${esc(RENEWAL_TEXT)}</p>
+    ${whatsappUrl ? `<p style="text-align:center;margin:16px 0 4px;">
+      <a href="${esc(whatsappUrl)}" style="background:#25D366;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:700;display:inline-block;">
+        💬 Renovar por WhatsApp
+      </a>
+    </p>` : `<p style="margin:8px 0 0;font-size:14px;">Comunícate con el Club para separar su cupo.</p>`}
+  </div>`;
+
+  const html = `<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>
+<body style="margin:0;padding:0;background:${C.page};font-family:Arial,Helvetica,sans-serif;color:${C.navy};">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.page};"><tr><td align="center" style="padding:16px 8px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:720px;background:#ffffff;border-radius:12px;"><tr><td style="padding:20px;">
+  ${headerHtml({ schoolName, semesterName, today, name, ident, title: `🎓 ¡${name} terminó el semestre!` })}
+  <p style="margin:12px 0 4px;font-size:14px;">${esc(greeting)}</p>
+  <p style="margin:0 0 8px;font-size:14px;">${esc(finished)}</p>
+  <p style="margin:0 0 8px;font-size:14px;font-weight:700;color:${C.greenText};">${esc(thanks)}</p>
+  ${renewal}
+  <p style="margin:12px 0 4px;font-size:14px;">Este es el reporte detallado de sus clases del semestre:</p>
+  ${avanceHtml(p)}
+  ${asistenciaHtml(ledger)}
+  ${detailHtml(p.rows)}
+  <div style="margin-top:16px;padding-top:10px;font-size:13px;color:${C.soft};border-top:1px solid ${C.line};font-weight:600;">${esc(GRADUATION_QUESTIONS)}</div>
+  <p style="margin:12px 0 0;font-size:12px;color:${C.muted};">${esc(schoolName)}</p>
+</td></tr></table>
+</td></tr></table>
+</body></html>`;
+
+  return { subject, html, text };
+}
+
+// Destinatario del correo de graduados: completó su paquete y aún no tiene fecha de fin
+function isGraduationRecipient(ledger) {
+  return ledger?.status === 'GRADUADO' && !ledger.finSemestre;
+}
+
 /** Documento imprimible con varias fichas (una por página). */
 function buildFichasDocument(fichas, title = 'Fichas de avance') {
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc(title)}</title>
@@ -483,4 +606,7 @@ function buildFichasDocument(fichas, title = 'Fichas de avance') {
 </style></head><body>${fichas.join('')}</body></html>`;
 }
 
-module.exports = { buildProgressEmail, buildStudentFicha, buildFichasDocument, isRecipient, classRows, reportParts, pendingClassesHtml, deficitBreakdown };
+module.exports = {
+  buildProgressEmail, buildStudentFicha, buildFichasDocument, isRecipient, classRows, reportParts, pendingClassesHtml, deficitBreakdown,
+  buildGraduationEmail, isGraduationRecipient, renewalWhatsappUrl, RENEWAL_TEXT, GRADUATION_QUESTIONS,
+};
