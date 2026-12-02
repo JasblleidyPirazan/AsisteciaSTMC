@@ -105,7 +105,9 @@ router.get('/pending-export', requireRole('ADMIN', 'PHYSICAL_TRAINER'), async (r
 router.get('/debt-export', requireRole('ADMIN', 'PHYSICAL_TRAINER'), async (req, res, next) => {
   try {
     const XLSX = require('xlsx');
-    const { buildDebtRows, toSheetData, toDetailData, toSummaryData, fmtDate } = require('../services/debtReport');
+    const {
+      buildDebtRows, toSheetData, toDetailData, toSummaryData, fmtDate, buildUnclosedRows, toUnclosedData,
+    } = require('../services/debtReport');
     const { dbDateStr } = require('../lib/dates');
     const { until: rawUntil } = req.query;
     if (rawUntil !== undefined && (!/^\d{4}-\d{2}-\d{2}$/.test(rawUntil) || Number.isNaN(Date.parse(`${rawUntil}T00:00:00Z`)))) {
@@ -121,6 +123,25 @@ router.get('/debt-export', requireRole('ADMIN', 'PHYSICAL_TRAINER'), async (req,
     const rows = buildDebtRows(ledgers, { semesterStart: dbDateStr(active.startDate), until });
     const label = fmtDate(until);
 
+    // Clases sin reporte cerrado: qué falta en cada una (sesión y sus reportes)
+    const pending = ledgers.flatMap((l) => l.sinConsolidar?.items || []);
+    const pendingGroupIds = [...new Set(pending.map((x) => x.groupId))];
+    const pendingDates = [...new Set(pending.map((x) => x.date))];
+    const [pendingSessions, pendingGroups] = pendingGroupIds.length === 0 ? [[], []] : await Promise.all([
+      prisma.classSession.findMany({
+        where: { kind: 'REGULAR', groupId: { in: pendingGroupIds }, date: { in: pendingDates.map((x) => new Date(`${x}T00:00:00.000Z`)) } },
+        select: { groupId: true, date: true, consolidationStatus: true, reports: { select: { reporterType: true } } },
+      }),
+      prisma.group.findMany({
+        where: { id: { in: pendingGroupIds } },
+        select: { id: true, code: true, professor: { select: { name: true } } },
+      }),
+    ]);
+    const unclosed = buildUnclosedRows(ledgers, {
+      sessions: Object.fromEntries(pendingSessions.map((x) => [`${x.groupId}|${dbDateStr(x.date)}`, x])),
+      groups: Object.fromEntries(pendingGroups.map((g) => [g.id, { code: g.code, professor: g.professor?.name || '' }])),
+    });
+
     const main = XLSX.utils.json_to_sheet(toSheetData(rows, label));
     main['!cols'] = [{ wch: 13 }, { wch: 30 }, { wch: 12 }, { wch: 12 }, { wch: 22 }, { wch: 12 }, { wch: 80 }, { wch: 16 }, { wch: 14 }, { wch: 12 }];
     const detail = XLSX.utils.json_to_sheet(toDetailData(rows, label));
@@ -130,6 +151,9 @@ router.get('/debt-export', requireRole('ADMIN', 'PHYSICAL_TRAINER'), async (req,
     XLSX.utils.book_append_sheet(wb, main, 'Clases que se deben');
     XLSX.utils.book_append_sheet(wb, summary, 'Resumen');
     XLSX.utils.book_append_sheet(wb, detail, 'Detalle');
+    const unclosedSheet = XLSX.utils.json_to_sheet(toUnclosedData(unclosed));
+    unclosedSheet['!cols'] = [{ wch: 11 }, { wch: 10 }, { wch: 10 }, { wch: 22 }, { wch: 38 }, { wch: 10 }, { wch: 90 }];
+    XLSX.utils.book_append_sheet(wb, unclosedSheet, 'Clases sin reporte');
     const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="clases-que-se-deben-corte-${until}.xlsx"`);

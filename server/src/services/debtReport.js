@@ -84,7 +84,7 @@ function explain(l, c, { until }) {
   if (c.sinRegistrar > 0) {
     parts.push({
       n: c.sinRegistrar,
-      text: `${plural(c.sinRegistrar, 'clase dictada sin asistencia registrada', 'clases dictadas sin asistencia registrada')} (al reportarla, la deuda baja)`,
+      text: `${plural(c.sinRegistrar, 'clase de su horario sin reporte cerrado', 'clases de su horario sin reporte cerrado')} (ver hoja "Clases sin reporte")`,
     });
   }
   if (c.na > 0) parts.push({ n: c.na, text: plural(c.na, 'clase marcada N/A', 'clases marcadas N/A') });
@@ -193,7 +193,7 @@ function toDetailData(rows, untilLabel) {
       'Festivos y recesos': c.festivos,
       Lluvia: c.lluvia,
       'Canceladas por la Escuela': c.otras,
-      'Dictadas sin asistencia registrada': c.sinRegistrar,
+      'Sin reporte cerrado': c.sinRegistrar,
       'N/A': c.na,
       'Reposiciones ya vistas': c.repuestas,
       'Clases que le debemos': r.total,
@@ -226,7 +226,7 @@ function toSummaryData(rows, ledgers, { semesterName, today, until }) {
     ['Festivos y recesos', t.festivos],
     ['Canceladas por lluvia', t.lluvia],
     ['Canceladas por la Escuela', t.otras],
-    ['Clases dictadas sin asistencia registrada', t.sinRegistrar],
+    ['Clases de su horario sin reporte cerrado (ver hoja "Clases sin reporte")', t.sinRegistrar],
     ['', ''],
     ['Estudiantes con paquete (sin prueba ni inactivos)', t.inScope],
     ['   al día (ya vieron todo lo que pagaron)', t.alDia],
@@ -240,6 +240,79 @@ function toSummaryData(rows, ledgers, { semesterName, today, until }) {
   ];
 }
 
+// ─── Clases sin reporte cerrado ───────────────────────────────────────────
+// Fechas del horario de un grupo (ya pasadas) en las que no hay clase REALIZADA
+// ni CANCELADA: nadie la reportó, falta uno de los dos reportes (doble reporte,
+// nota 31) o los dos no coinciden. Mientras no se cierre, a los estudiantes no
+// se les cuenta esa clase: si se dictó y se reporta, su deuda baja.
+
+const UNCLOSED_REASON = {
+  NONE: 'Nadie la ha reportado',
+  NEEDS_COORDINATOR: 'Falta el reporte del coordinador',
+  NEEDS_PROFESSOR: 'Falta el reporte del profesor',
+  MISMATCH: 'Los dos reportes no coinciden (conflicto)',
+  PROGRAMADA: 'Sin cerrar',
+};
+
+/** Motivo a partir de la sesión de ese grupo y fecha (o null si no existe). Pura. */
+function unclosedReason(session) {
+  if (!session) return UNCLOSED_REASON.NONE;
+  if (session.consolidationStatus === 'MISMATCH') return UNCLOSED_REASON.MISMATCH;
+  const types = new Set((session.reports || []).map((r) => r.reporterType));
+  if (types.has('PROFESSOR') && !types.has('COORDINATOR')) return UNCLOSED_REASON.NEEDS_COORDINATOR;
+  if (types.has('COORDINATOR') && !types.has('PROFESSOR')) return UNCLOSED_REASON.NEEDS_PROFESSOR;
+  if (types.size === 0) return UNCLOSED_REASON.NONE;
+  return UNCLOSED_REASON.PROGRAMADA;
+}
+
+/**
+ * Una fila por grupo y fecha sin reporte cerrado, con los estudiantes a los que
+ * les toca (con paquete, sin prueba ni inactivos). `sessions` = mapa
+ * 'groupId|YYYY-MM-DD' → { consolidationStatus, reports: [{ reporterType }] };
+ * `groups` = mapa groupId → { code, professor }. Ordenado por fecha y grupo. Pura.
+ */
+function buildUnclosedRows(ledgers = [], { sessions = {}, groups = {} } = {}) {
+  const byKey = new Map();
+  for (const l of ledgers) {
+    if (!(l.paquete.total > 0) || OUT_OF_SCOPE.includes(l.status)) continue;
+    for (const it of l.sinConsolidar?.items || []) {
+      const key = `${it.groupId}|${it.date}`;
+      if (!byKey.has(key)) {
+        byKey.set(key, {
+          date: it.date,
+          groupId: it.groupId,
+          groupCode: groups[it.groupId]?.code || it.groupCode || '',
+          professor: groups[it.groupId]?.professor || '',
+          reason: unclosedReason(sessions[key]),
+          students: [],
+        });
+      }
+      byKey.get(key).students.push(l.name);
+    }
+  }
+  return [...byKey.values()]
+    .map((r) => ({ ...r, students: r.students.sort((a, b) => a.localeCompare(b, 'es')) }))
+    .sort((a, b) => a.date.localeCompare(b.date)
+      || String(a.groupCode).localeCompare(String(b.groupCode), 'es', { numeric: true }));
+}
+
+const WEEKDAY_LABEL = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+
+/** Hoja "Clases sin reporte". Pura. */
+function toUnclosedData(rows) {
+  if (rows.length === 0) return [{ Fecha: 'No hay clases sin reporte cerrado' }];
+  return rows.map((r) => ({
+    Fecha: r.date,
+    Día: WEEKDAY_LABEL[new Date(`${r.date}T00:00:00Z`).getUTCDay()],
+    Grupo: r.groupCode,
+    Profesor: r.professor,
+    'Qué falta': r.reason,
+    'Estudiantes afectados': r.students.length,
+    Estudiantes: r.students.join(', '),
+  }));
+}
+
 module.exports = {
+  buildUnclosedRows, unclosedReason, toUnclosedData, UNCLOSED_REASON,
   buildDebtRows, explain, causes, summarize, toSheetData, toDetailData, toSummaryData, fmtDate, LATE_START_DAYS,
 };
