@@ -62,38 +62,48 @@ function causes(l, { semesterStart }) {
   };
 }
 
-/** Síntesis en una frase de por qué se le deben clases. Pura. */
+/**
+ * Síntesis de por qué se le deben clases. Pura. Formato (decisión del cliente):
+ *   "Inicio clases 14 jul. Tiene 50 clases (40 de este semestre + 10 del semestre
+ *    anterior) − recibió 33 = le debemos 17. Motivos: 2 faltas justificadas y 1 que
+ *    no vio por festivos y recesos. Ya repuso 3."
+ * La cuenta siempre cierra (pagadas − recibidas = le debemos); las causas van
+ * aparte porque explican parte de la deuda pero no se restan.
+ */
 function explain(l, c, { until }) {
+  const recibidas = l.consumidas.total;
+  const total = l.pendientes.total;
+  const head = [];
+  if (c.inicio) head.push(`Inicio clases ${fmtDate(c.inicio)}`);
+  const origen = c.previas > 0
+    ? ` (${l.paquete.adquiridas} de este semestre + ${c.previas} del semestre anterior)`
+    : '';
+  head.push(`Tiene ${plural(c.pagadas, 'clase', 'clases')}${origen} − recibió ${recibidas} = le debemos ${total}`);
+
   const parts = [];
+  if (c.justificadas > 0) parts.push(plural(c.justificadas, 'falta justificada', 'faltas justificadas'));
+  if (c.festivos > 0) parts.push(`${c.festivos} que no vio por festivos y recesos`);
+  if (c.lluvia > 0) parts.push(plural(c.lluvia, 'cancelada por lluvia', 'canceladas por lluvia'));
+  if (c.otras > 0) parts.push(plural(c.otras, 'cancelada por la Escuela', 'canceladas por la Escuela'));
+  if (c.sinRegistrar > 0) {
+    parts.push(`${plural(c.sinRegistrar, 'clase sin reporte cerrado', 'clases sin reporte cerrado')} (ver hoja "Clases sin reporte")`);
+  }
   if (c.noCaben > 0) {
     const why = [];
-    if (c.previas > 0) why.push(`trae ${plural(c.previas, 'clase', 'clases')} del semestre anterior`);
-    if (c.lateStart) why.push(`empezó tarde (${fmtDate(c.inicio)})`);
+    if (c.previas > 0) why.push('trae clases del semestre anterior');
+    if (c.lateStart) why.push('empezó tarde');
     if (c.diasPorSemana === 1) why.push('viene solo 1 vez por semana');
     if (why.length === 0) why.push('compró más clases de las que da su horario');
-    parts.push({
-      n: c.noCaben,
-      text: `${plural(c.noCaben, 'clase no cabe', 'clases no caben')} en su horario: hasta el ${fmtDate(until)} `
-        + `su horario da ${c.horario} y pagó ${c.pagadas} (${why.join('; ')})`,
-    });
+    parts.push(`${c.noCaben} que no ${c.noCaben === 1 ? 'cabe' : 'caben'} en su horario hasta el ${fmtDate(until)} `
+      + `(da ${c.horario}; ${why.join(', ')})`);
   }
-  if (c.justificadas > 0) parts.push({ n: c.justificadas, text: plural(c.justificadas, 'falta justificada', 'faltas justificadas') });
-  if (c.festivos > 0) parts.push({ n: c.festivos, text: plural(c.festivos, 'festivo o receso', 'festivos y recesos') });
-  if (c.lluvia > 0) parts.push({ n: c.lluvia, text: plural(c.lluvia, 'clase cancelada por lluvia', 'clases canceladas por lluvia') });
-  if (c.otras > 0) parts.push({ n: c.otras, text: plural(c.otras, 'clase cancelada por la Escuela', 'clases canceladas por la Escuela') });
-  if (c.sinRegistrar > 0) {
-    parts.push({
-      n: c.sinRegistrar,
-      text: `${plural(c.sinRegistrar, 'clase de su horario sin reporte cerrado', 'clases de su horario sin reporte cerrado')} (ver hoja "Clases sin reporte")`,
-    });
-  }
-  if (c.na > 0) parts.push({ n: c.na, text: plural(c.na, 'clase marcada N/A', 'clases marcadas N/A') });
-  parts.sort((a, b) => b.n - a.n);
+  if (c.na > 0) parts.push(plural(c.na, 'clase marcada N/A', 'clases marcadas N/A'));
 
-  let text = parts.length
-    ? parts.map((p) => p.text).join('; ')
-    : 'Clases de su paquete que aún no ha visto';
-  text = text.charAt(0).toUpperCase() + text.slice(1);
+  let text = head.join('. ');
+  if (parts.length) {
+    const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}`;
+    text += `. Motivos: ${list}`;
+  }
   if (c.repuestas > 0) text += `. Ya repuso ${c.repuestas}`;
   if (l.status === 'SUSPENDIDO') text += '. Está suspendido';
   return `${text}.`;
