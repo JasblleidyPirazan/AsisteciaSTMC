@@ -5,7 +5,7 @@ import { useAuth } from '../hooks/useAuth';
 // Colores por nivel (bola) para que el asistente ubique su clase de un vistazo.
 const LEVEL_COLOR = {
   Roja: '#E8526A', Naranja: '#EA8A2E', Amarilla: '#E8A23B', Verde: '#1FA971',
-  Intermedio: '#7A5AF8', Avanzado: '#4A5290',
+  Intermedio: '#7A5AF8', Avanzado: '#3D4E8A',
 };
 function levelColor(level) {
   return LEVEL_COLOR[level] || 'var(--gray-300)';

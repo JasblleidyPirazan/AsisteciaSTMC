@@ -129,7 +129,7 @@ export default function PayrollCalendar({ range, semester }) {
       )}
       {weeks.map((monday, wi) => (
         <div key={monday} className="table-wrap mb-4" style={{ border: '1px solid var(--border)', borderRadius: 12, overflow: 'hidden' }}>
-          <div style={{ background: 'var(--brand-indigo, #4A5290)', color: '#fff', padding: '10px 14px', fontWeight: 700 }}>
+          <div style={{ background: 'var(--brand-indigo, #3D4E8A)', color: '#fff', padding: '10px 14px', fontWeight: 700 }}>
             Semana {wi + 1} ({monday} – {addDays(monday, 6)})
           </div>
           <table className="data-table" style={{ tableLayout: 'fixed' }}>

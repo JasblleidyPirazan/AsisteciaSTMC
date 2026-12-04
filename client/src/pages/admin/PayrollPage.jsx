@@ -60,7 +60,7 @@ function recordState(r) {
   return { key: 'PENDING', label: 'Por validar', color: '#B4780A', bg: 'rgba(232,162,59,0.16)' };
 }
 
-const AVATAR_COLORS = ['#4A5290', '#4F9FB2', '#7A5AF8', '#E8A23B', '#1FA971', '#E8526A', '#6F7BA6'];
+const AVATAR_COLORS = ['#3D4E8A', '#4F9FB2', '#7A5AF8', '#E8A23B', '#1FA971', '#E8526A', '#6F7BA6'];
 function initials(name) {
   const p = String(name || '').trim().split(/\s+/);
   return ((p[0]?.[0] || '') + (p[1]?.[0] || '')).toUpperCase() || '·';
@@ -757,7 +757,7 @@ export default function PayrollPage() {
                 <StatCard icon="✓" tint={{ bg: 'rgba(31,169,113,0.14)', fg: '#1FA971' }}
                   label="Gran total habilitado" value={fmt(summaryData.grandTotal)}
                   sub="listo para pagar" subColor="var(--success)" />
-                <StatCard icon="🎓" tint={{ bg: 'rgba(74,82,144,0.12)', fg: '#4A5290' }}
+                <StatCard icon="🎓" tint={{ bg: 'rgba(61,78,138,0.12)', fg: '#3D4E8A' }}
                   label="Profesores" value={fmt(summaryData.totalProfessors)}
                   sub={`${professors.length} beneficiario${professors.length !== 1 ? 's' : ''}`} />
                 <StatCard icon="🤝" tint={{ bg: 'rgba(79,159,178,0.14)', fg: '#4F9FB2' }}

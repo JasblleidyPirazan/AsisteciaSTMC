@@ -153,7 +153,7 @@ export default function MyPayrollPage() {
         {/* Acumulado del semestre (independiente de la quincena) */}
         {semester && (
           <div className="home-kpis">
-            <StatCard icon="🎓" tint={{ bg: 'rgba(74,82,144,0.12)', fg: '#4A5290' }}
+            <StatCard icon="🎓" tint={{ bg: 'rgba(61,78,138,0.12)', fg: '#3D4E8A' }}
               label={`Acumulado del semestre${semester.semesterName ? ` · ${semester.semesterName}` : ''}`}
               value={fmt(semester.paidTotal + semester.pendingPayableTotal)}
               sub={`${semester.classCount} clases`} />
