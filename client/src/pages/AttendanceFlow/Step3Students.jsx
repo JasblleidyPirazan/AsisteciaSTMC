@@ -183,12 +183,12 @@ export default function Step3Students({ groupId, date, records, onChange, onNext
             )}
             {r.name}
             {r.isTrial ? (
-              <span className="badge badge-yellow" style={{ marginLeft: 6, fontSize: '0.7rem' }}>🧪 prueba</span>
+              <span className="badge badge-yellow" style={{ marginLeft: 6, fontSize: '0.8125rem' }}>🧪 prueba</span>
             ) : r.attendanceType === 'REPOSICION' && (
-              <span className="badge badge-blue" style={{ marginLeft: 6, fontSize: '0.7rem' }}>repo</span>
+              <span className="badge badge-blue" style={{ marginLeft: 6, fontSize: '0.8125rem' }}>repo</span>
             )}
             {isGoneFromGroup(r) && (
-              <span className="badge badge-gray" style={{ marginLeft: 6, fontSize: '0.7rem' }}
+              <span className="badge badge-gray" style={{ marginLeft: 6, fontSize: '0.8125rem' }}
                 title="Fue movido del grupo después de este reporte. Puedes quitarlo para que ambos reportes coincidan.">
                 📤 ya no en el grupo
               </span>
@@ -196,7 +196,7 @@ export default function Step3Students({ groupId, date, records, onChange, onNext
             {/* Quitar: reposición agregada por error, o estudiante que ya no está en el grupo */}
             {(r.attendanceType === 'REPOSICION' || isGoneFromGroup(r)) && (
               <button type="button" className="btn btn-ghost"
-                style={{ marginLeft: 6, minHeight: 22, padding: '0 6px', fontSize: '0.72rem', color: 'var(--red)' }}
+                style={{ marginLeft: 6, minHeight: 22, padding: '0 6px', fontSize: '0.8125rem', color: 'var(--red)' }}
                 title="Quitar de la clase"
                 onClick={() => removeRecord(r.studentId)}>
                 ✕ quitar

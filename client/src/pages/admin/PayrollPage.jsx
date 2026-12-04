@@ -31,7 +31,7 @@ const MISSING_LABEL = {
   coordinator: 'Falta la validación/coincidencia del coordinador',
 };
 
-const rowBtn = { minHeight: 26, padding: '0 8px', fontSize: '0.72rem' };
+const rowBtn = { minHeight: 26, padding: '0 8px', fontSize: '0.8125rem' };
 
 // Gastos fijos y variables (mismas etiquetas que Contabilidad).
 const EXPENSE_KIND_LABEL = { FIJO: 'Fijo', VARIABLE: 'Variable' };
@@ -60,7 +60,7 @@ function recordState(r) {
   return { key: 'PENDING', label: 'Por validar', color: '#B4780A', bg: 'rgba(232,162,59,0.16)' };
 }
 
-const AVATAR_COLORS = ['#3F52A8', '#4F9FB2', '#7A5AF8', '#E8A23B', '#1FA971', '#E8526A', '#6F7BA6'];
+const AVATAR_COLORS = ['#4A5290', '#4F9FB2', '#7A5AF8', '#E8A23B', '#1FA971', '#E8526A', '#6F7BA6'];
 function initials(name) {
   const p = String(name || '').trim().split(/\s+/);
   return ((p[0]?.[0] || '') + (p[1]?.[0] || '')).toUpperCase() || '·';
@@ -95,7 +95,7 @@ function OperatingExpensesTable({ operating, onGoToAccounting }) {
     <div className="mb-4">
       <div className="flex items-center justify-between mb-2" style={{ gap: 8, flexWrap: 'wrap' }}>
         <h3 style={{ margin: 0, fontSize: '1rem' }}>🧾 Gastos fijos y variables de la quincena</h3>
-        <button className="btn btn-ghost" style={{ minHeight: 30, fontSize: '0.75rem', padding: '0 10px' }}
+        <button className="btn btn-ghost" style={{ minHeight: 30, fontSize: '0.8125rem', padding: '0 10px' }}
           onClick={onGoToAccounting}>Gestionar en Contabilidad →</button>
       </div>
 
@@ -563,14 +563,14 @@ export default function PayrollPage() {
             {(s.pendingApprovalCount || 0) > 0 && (
               <>
                 <span className="badge badge-yellow">{s.pendingApprovalCount} por validar</span>
-                <button className="btn btn-outline" style={{ minHeight: 30, fontSize: '0.75rem', padding: '0 10px' }}
+                <button className="btn btn-outline" style={{ minHeight: 30, fontSize: '0.8125rem', padding: '0 10px' }}
                   onClick={() => handleValidateAll(s.payeeId)}>Validar todo</button>
               </>
             )}
             {(s.approvedUnpaidCount || 0) > 0 && (
               <>
                 <span className="badge badge-green">{s.approvedUnpaidCount} por pagar</span>
-                <button className="btn btn-success" style={{ minHeight: 30, fontSize: '0.75rem', padding: '0 10px' }}
+                <button className="btn btn-success" style={{ minHeight: 30, fontSize: '0.8125rem', padding: '0 10px' }}
                   onClick={() => handlePayAllPayee(s.payeeId)}>💵 Pagar todo</button>
               </>
             )}
@@ -617,7 +617,7 @@ export default function PayrollPage() {
                     <td>{isOpen ? '▲' : '▼'}</td>
                     <td>
                       <div className="flex items-center gap-2">
-                        <span className="avatar" style={{ width: 30, height: 30, fontSize: '0.7rem', background: colorFor(s.name) }}>{initials(s.name)}</span>
+                        <span className="avatar" style={{ width: 30, height: 30, fontSize: '0.8125rem', background: colorFor(s.name) }}>{initials(s.name)}</span>
                         <span className="font-medium">{s.name}</span>
                       </div>
                     </td>
@@ -632,14 +632,14 @@ export default function PayrollPage() {
                           {pend > 0 && (
                             <>
                               <span className="badge badge-yellow">{pend} por validar</span>
-                              {!locked && <button className="btn btn-outline" style={{ minHeight: 28, fontSize: '0.72rem', padding: '0 8px' }}
+                              {!locked && <button className="btn btn-outline" style={{ minHeight: 28, fontSize: '0.8125rem', padding: '0 8px' }}
                                 onClick={() => handleValidateAll(s.payeeId)}>Validar todo</button>}
                             </>
                           )}
                           {payReady > 0 && (
                             <>
                               <span className="badge badge-green">{payReady} por pagar</span>
-                              {!locked && <button className="btn btn-success" style={{ minHeight: 28, fontSize: '0.72rem', padding: '0 8px' }}
+                              {!locked && <button className="btn btn-success" style={{ minHeight: 28, fontSize: '0.8125rem', padding: '0 8px' }}
                                 onClick={() => handlePayAllPayee(s.payeeId)}>💵 Pagar todo</button>}
                             </>
                           )}
@@ -757,7 +757,7 @@ export default function PayrollPage() {
                 <StatCard icon="✓" tint={{ bg: 'rgba(31,169,113,0.14)', fg: '#1FA971' }}
                   label="Gran total habilitado" value={fmt(summaryData.grandTotal)}
                   sub="listo para pagar" subColor="var(--success)" />
-                <StatCard icon="🎓" tint={{ bg: 'rgba(63,82,168,0.12)', fg: '#3F52A8' }}
+                <StatCard icon="🎓" tint={{ bg: 'rgba(74,82,144,0.12)', fg: '#4A5290' }}
                   label="Profesores" value={fmt(summaryData.totalProfessors)}
                   sub={`${professors.length} beneficiario${professors.length !== 1 ? 's' : ''}`} />
                 <StatCard icon="🤝" tint={{ bg: 'rgba(79,159,178,0.14)', fg: '#4F9FB2' }}

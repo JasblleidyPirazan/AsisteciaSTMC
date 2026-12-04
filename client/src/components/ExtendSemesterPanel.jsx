@@ -43,7 +43,7 @@ export default function ExtendSemesterPanel({ semester, onExtended, onClose }) {
       </p>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8, alignItems: 'end' }}>
         <div>
-          <label className="form-label" style={{ fontSize: '0.75rem' }}>Nueva fecha de fin</label>
+          <label className="form-label" style={{ fontSize: '0.8125rem' }}>Nueva fecha de fin</label>
           <input type="date" className="form-input" min={min} value={endDate}
             onChange={(e) => { setEndDate(e.target.value); setPreview(null); }} />
         </div>

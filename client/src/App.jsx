@@ -58,7 +58,7 @@ class ErrorBoundary extends Component {
             {this.state.error.stack}
           </pre>
           <button
-            style={{ marginTop: 16, padding: '8px 16px', background: '#2563eb', color: '#fff', border: 'none', borderRadius: 8, cursor: 'pointer' }}
+            style={{ marginTop: 16, padding: '8px 16px', background: 'var(--brand-indigo)', color: '#fff', border: 'none', borderRadius: 8, cursor: 'pointer' }}
             onClick={() => window.location.reload()}
           >
             Recargar página

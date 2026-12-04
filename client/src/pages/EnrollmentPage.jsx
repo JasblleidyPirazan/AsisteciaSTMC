@@ -276,7 +276,7 @@ export default function EnrollmentPage() {
               <div style={sectionLabel}>
                 Datos del Acudiente
                 {age === null && (
-                  <span style={{ fontWeight: 400, textTransform: 'none', marginLeft: 8, fontSize: '0.78rem' }}>
+                  <span style={{ fontWeight: 400, textTransform: 'none', marginLeft: 8, fontSize: '0.8125rem' }}>
                     (ingresa fecha de nacimiento para verificar)
                   </span>
                 )}
@@ -332,7 +332,7 @@ export default function EnrollmentPage() {
               {form.primaryGroupId && groupById[form.primaryGroupId] && (
                 <div className="flex items-center justify-between" style={{ marginBottom: form.secondaryGroupId ? 6 : 0 }}>
                   <span className="text-sm">
-                    <span style={{ background: 'var(--green)', color: '#fff', borderRadius: 4, padding: '1px 6px', fontSize: '0.7rem', marginRight: 6 }}>PRINCIPAL</span>
+                    <span style={{ background: 'var(--green)', color: '#fff', borderRadius: 4, padding: '1px 6px', fontSize: '0.8125rem', marginRight: 6 }}>PRINCIPAL</span>
                     {groupById[form.primaryGroupId].code} · {groupById[form.primaryGroupId].startTime}–{groupById[form.primaryGroupId].endTime}
                   </span>
                   <button type="button" className="btn btn-ghost"
@@ -343,7 +343,7 @@ export default function EnrollmentPage() {
               {form.secondaryGroupId && groupById[form.secondaryGroupId] && (
                 <div className="flex items-center justify-between">
                   <span className="text-sm">
-                    <span style={{ background: 'var(--blue)', color: '#fff', borderRadius: 4, padding: '1px 6px', fontSize: '0.7rem', marginRight: 6 }}>SECUNDARIO</span>
+                    <span style={{ background: 'var(--blue)', color: '#fff', borderRadius: 4, padding: '1px 6px', fontSize: '0.8125rem', marginRight: 6 }}>SECUNDARIO</span>
                     {groupById[form.secondaryGroupId].code} · {groupById[form.secondaryGroupId].startTime}–{groupById[form.secondaryGroupId].endTime}
                   </span>
                   <button type="button" className="btn btn-ghost"
@@ -354,7 +354,7 @@ export default function EnrollmentPage() {
             </div>
           )}
 
-          <div className="alert" style={{ background: 'var(--gray-50)', border: '1px solid var(--gray-200)', fontSize: '0.78rem', marginBottom: 10, color: 'var(--gray-700)' }}>
+          <div className="alert" style={{ background: 'var(--gray-50)', border: '1px solid var(--gray-200)', fontSize: '0.8125rem', marginBottom: 10, color: 'var(--gray-700)' }}>
             Los grupos pueden cambiar durante el semestre por nivel de juego u otras razones. La academia informará cualquier cambio con anticipación.
           </div>
 
@@ -385,7 +385,7 @@ export default function EnrollmentPage() {
                   <div className="flex items-center justify-between mb-1">
                     <span className="font-medium">{g.code}</span>
                     <span style={{
-                      fontSize: '0.72rem', fontWeight: 600,
+                      fontSize: '0.8125rem', fontWeight: 600,
                       color: g.availableSpots > 0 ? 'var(--green)' : 'var(--red)',
                     }}>
                       {g.availableSpots > 0
@@ -400,7 +400,7 @@ export default function EnrollmentPage() {
                   <div className="flex gap-2">
                     <button type="button"
                       className={`btn ${isPrimary ? 'btn-success' : 'btn-outline'}`}
-                      style={{ flex: 1, minHeight: 36, fontSize: '0.78rem' }}
+                      style={{ flex: 1, minHeight: 36, fontSize: '0.8125rem' }}
                       disabled={isFull && !isPrimary}
                       onClick={() => selectPrimary(g.id)}>
                       {isPrimary ? '✓ Principal' : 'Como principal'}
@@ -408,7 +408,7 @@ export default function EnrollmentPage() {
                     {!isPrimary && (
                       <button type="button"
                         className={`btn ${isSecondary ? 'btn-primary' : 'btn-outline'}`}
-                        style={{ flex: 1, minHeight: 36, fontSize: '0.78rem' }}
+                        style={{ flex: 1, minHeight: 36, fontSize: '0.8125rem' }}
                         disabled={(isFull && !isSecondary) || !form.primaryGroupId}
                         title={!form.primaryGroupId ? 'Primero selecciona un grupo principal' : ''}
                         onClick={() => selectSecondary(g.id)}>
@@ -526,12 +526,12 @@ export default function EnrollmentPage() {
               }}
               onClick={() => setShowPolicies((p) => !p)}>
               <span>Reglamento Escuela de Tenis Santa María 2026</span>
-              <span style={{ fontSize: '0.7rem', marginLeft: 8 }}>{showPolicies ? '▲ Ocultar' : '▼ Leer'}</span>
+              <span style={{ fontSize: '0.8125rem', marginLeft: 8 }}>{showPolicies ? '▲ Ocultar' : '▼ Leer'}</span>
             </button>
             {showPolicies && (
               <div style={{
                 padding: '0 14px 14px',
-                fontSize: '0.78rem', color: 'var(--gray-700)',
+                fontSize: '0.8125rem', color: 'var(--gray-700)',
                 lineHeight: 1.7, whiteSpace: 'pre-wrap',
                 borderTop: '1px solid var(--gray-200)',
                 paddingTop: 12,

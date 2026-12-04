@@ -15,7 +15,7 @@ const DAY_FULL = {
 };
 const LEVEL_COLOR = {
   Roja: '#E8526A', Naranja: '#EA8A2E', Amarilla: '#E8A23B', Verde: '#1FA971',
-  Intermedio: '#7A5AF8', Avanzado: '#3F52A8',
+  Intermedio: '#7A5AF8', Avanzado: '#4A5290',
 };
 const LEVELS = ['Roja', 'Naranja', 'Amarilla', 'Verde'];
 
