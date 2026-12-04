@@ -18,6 +18,12 @@ const errorHandler = require('./middleware/errorHandler');
 
 const app = express();
 
+// Railway pone un proxy delante del servidor. Sin esto, req.ip es la IP del
+// proxy y los límites de intentos (login, enlaces públicos) contarían a todos
+// los usuarios como uno solo. Se confía en exactamente UN salto (el de Railway),
+// no en cualquier X-Forwarded-For que mande el cliente.
+app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS || 1));
+
 // Security headers
 app.use(helmet({
   contentSecurityPolicy: false,
