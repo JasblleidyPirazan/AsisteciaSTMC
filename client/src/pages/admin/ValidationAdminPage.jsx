@@ -14,20 +14,9 @@ export default function ValidationAdminPage() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('ALL'); // ALL | DONE | PENDING
   const [search, setSearch] = useState('');
-  const [copied, setCopied] = useState(false);
-
-  const link = `${window.location.origin}/validar`;
-
   useEffect(() => {
     api.get('/validation/status').then(setData).catch(() => {}).finally(() => setLoading(false));
   }, []);
-
-  function copyLink() {
-    navigator.clipboard?.writeText(link).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }).catch(() => {});
-  }
 
   const visible = useMemo(() => {
     if (!data) return [];
@@ -53,18 +42,11 @@ export default function ValidationAdminPage() {
       </div>
 
       <div className="page-content">
-        {/* Link para compartir */}
-        <div className="card mb-3">
-          <div className="text-sm font-medium mb-1">Enlace para el acudiente / estudiante</div>
-          <div className="text-xs text-gray mb-2">
-            Comparte este enlace. Cada persona entra con el <strong>documento del estudiante</strong>,
-            revisa sus datos, los corrige y acepta las políticas.
-          </div>
-          <div className="flex gap-2" style={{ flexWrap: 'wrap' }}>
-            <input className="form-input" readOnly value={link} style={{ flex: 1, minWidth: 200 }}
-              onFocus={(e) => e.target.select()} />
-            <button className="btn btn-primary" onClick={copyLink}>{copied ? '✓ Copiado' : 'Copiar'}</button>
-          </div>
+        {/* La validación pública por documento se cerró por seguridad */}
+        <div className="alert alert-info mb-3">
+          La validación en línea (<code>/validar</code>) está <strong>cerrada</strong>: con solo el
+          documento mostraba datos de menores. Aquí queda el registro de quién alcanzó a validar.
+          Los cambios de datos se hacen desde la ficha del estudiante.
         </div>
 
         {/* KPIs */}

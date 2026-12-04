@@ -34,46 +34,20 @@ beforeEach(() => {
   };
 });
 
-describe('POST /api/validation/lookup', () => {
-  it('devuelve la familia por documento del estudiante', async () => {
-    const res = await request(app).post('/api/validation/lookup').send({ document: '111' });
-    expect(res.status).toBe(200);
-    expect(res.body.data.found).toBe(true);
-    expect(res.body.data.students.map((s) => s.id)).toEqual(['s1', 's2']);
-    // nunca expone campos económicos
-    expect(res.body.data.students[0]).not.toHaveProperty('paymentComplete');
+describe('validación pública cerrada', () => {
+  it('POST /lookup → 410 sin devolver datos personales', async () => {
+    const res = await request(app).post('/api/validation/lookup').send({ document: '123' });
+    expect(res.status).toBe(410);
+    expect(res.body.closed).toBe(true);
+    expect(res.body.data).toBeUndefined();
+    expect(prismaMock.student.findFirst).not.toHaveBeenCalled();
   });
 
-  it('found=false si no hay estudiante', async () => {
-    prismaMock.student.findFirst.mockResolvedValue(null);
-    const res = await request(app).post('/api/validation/lookup').send({ document: '999' });
-    expect(res.status).toBe(200);
-    expect(res.body.data.found).toBe(false);
-  });
-});
-
-describe('POST /api/validation/submit', () => {
-  it('exige aceptar políticas → 400', async () => {
+  it('POST /submit → 410 y no modifica estudiantes', async () => {
     const res = await request(app).post('/api/validation/submit')
-      .send({ document: '111', students: [], policiesAccepted: false });
-    expect(res.status).toBe(400);
-  });
-
-  it('solo actualiza estudiantes de la familia (ignora ids ajenos)', async () => {
-    const res = await request(app).post('/api/validation/submit').send({
-      document: '111',
-      students: [
-        { id: 's1', email: 'a@a.co' },
-        { id: 'INTRUSO', email: 'hack@x.co' }, // fuera de la familia
-      ],
-      policiesAccepted: true,
-    });
-    expect(res.status).toBe(200);
-    const updatedIds = prismaMock.student.update.mock.calls.map((c) => c[0].where.id);
-    expect(updatedIds).toContain('s1');
-    expect(updatedIds).not.toContain('INTRUSO');
-    // s2 (hermano no enviado) igual queda validado
-    expect(updatedIds).toContain('s2');
+      .send({ document: '123', policiesAccepted: true, students: [{ id: 's1', email: 'x@y.com' }] });
+    expect(res.status).toBe(410);
+    expect(prismaMock.student.update).not.toHaveBeenCalled();
   });
 });
 

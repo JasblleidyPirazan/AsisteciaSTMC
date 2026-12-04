@@ -6,13 +6,18 @@ const prisma = new PrismaClient();
 
 async function main() {
   const email = process.env.ADMIN_EMAIL || 'admin@stmc.com';
-  const password = process.env.ADMIN_PASSWORD || 'admin123';
+  // En producción no hay contraseña por defecto: si falta ADMIN_PASSWORD, la
+  // cuenta raíz NO se crea (antes se creaba con 'admin123', una clave conocida).
+  const isProd = process.env.NODE_ENV === 'production';
+  const password = process.env.ADMIN_PASSWORD || (isProd ? null : 'admin123');
 
   // The root account bootstraps the SUPERADMIN role (the only role that can
   // edit class reports and mint other ADMIN/SUPERADMIN accounts from the UI).
   // Additional ADMINs are created later from /admin/users.
   const existing = await prisma.user.findUnique({ where: { email } });
-  if (!existing) {
+  if (!existing && !password) {
+    console.error('⚠️  ADMIN_PASSWORD no está configurada: no se crea la cuenta raíz (sin contraseña por defecto en producción).');
+  } else if (!existing) {
     await prisma.user.create({
       data: {
         email,
