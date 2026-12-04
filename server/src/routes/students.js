@@ -45,7 +45,7 @@ router.get('/export', requireRole('ADMIN', 'SUPERADMIN', 'PHYSICAL_TRAINER', 'RE
     const students = await prisma.student.findMany({
       include: {
         enrollments: {
-          include: { group: { select: { code: true } } },
+          include: { group: { select: { code: true, ballLevel: true, subLevel: true } } },
           orderBy: { enrollmentType: 'asc' },
         },
         payments: { select: { amount: true } },
@@ -59,6 +59,11 @@ router.get('/export', requireRole('ADMIN', 'SUPERADMIN', 'PHYSICAL_TRAINER', 'RE
     const rows = decorated.map((s) => {
       const primary = s.enrollments.find((e) => e.enrollmentType === 'PRIMARY') || s.enrollments[0];
       const others = s.enrollments.filter((e) => e !== primary).map((e) => e.group?.code).filter(Boolean);
+      // Nivel y subnivel según los grupos en los que está hoy (principal primero, sin repetir)
+      const ordered = primary ? [primary, ...s.enrollments.filter((e) => e !== primary)] : [];
+      const uniq = (vals) => [...new Set(vals.filter(Boolean))].join(', ');
+      const levels = uniq(ordered.map((e) => e.group?.ballLevel));
+      const subLevels = uniq(ordered.map((e) => e.group?.subLevel));
       return {
         Nombre: s.name,
         Documento: s.document || '',
@@ -66,6 +71,8 @@ router.get('/export', requireRole('ADMIN', 'SUPERADMIN', 'PHYSICAL_TRAINER', 'RE
         Activo: s.active ? 'Sí' : 'No',
         'Grupo principal': primary?.group?.code || '',
         'Otros grupos': others.join(', '),
+        Nivel: levels,
+        Subnivel: subLevels,
         // Fin de semestre confirmado (nota 73): ya no tiene grupos; se dejan los que tenía
         'Fin de semestre': s.semesterEnd?.fecha || '',
         'Grupos al cierre': s.semesterEnd ? s.semesterEnd.grupos.join(', ') : '',
