@@ -490,7 +490,7 @@ export default function ConfigPage() {
                 <div className="flex items-center gap-2">
                   <span className="font-medium">{sem.name}</span>
                   {sem.active && (
-                    <span className="badge" style={{ background: 'var(--green)', color: '#fff', fontSize: '0.65rem' }}>
+                    <span className="badge" style={{ background: 'var(--green)', color: '#fff', fontSize: '0.8125rem' }}>
                       Activo
                     </span>
                   )}
@@ -502,20 +502,20 @@ export default function ConfigPage() {
               </div>
               <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
                 {!sem.active && (
-                  <button className="btn btn-ghost" style={{ minHeight: 28, padding: '0 8px', fontSize: '0.75rem' }}
+                  <button className="btn btn-ghost" style={{ minHeight: 28, padding: '0 8px', fontSize: '0.8125rem' }}
                     onClick={() => handleActivateSemester(sem.id)}>
                     Activar
                   </button>
                 )}
-                <button className="btn btn-ghost" style={{ minHeight: 28, padding: '0 8px', fontSize: '0.75rem' }}
+                <button className="btn btn-ghost" style={{ minHeight: 28, padding: '0 8px', fontSize: '0.8125rem' }}
                   onClick={() => setExtendingSem(extendingSem === sem.id ? null : sem.id)}>
                   📅 Ampliar
                 </button>
-                <button className="btn btn-ghost" style={{ minHeight: 28, padding: '0 8px', fontSize: '0.75rem' }}
+                <button className="btn btn-ghost" style={{ minHeight: 28, padding: '0 8px', fontSize: '0.8125rem' }}
                   onClick={() => setExpandedSem(expandedSem === sem.id ? null : sem.id)}>
                   {expandedSem === sem.id ? '▲' : '▼'}
                 </button>
-                <button className="btn btn-ghost" style={{ minHeight: 28, padding: '0 6px', fontSize: '0.75rem', color: 'var(--red)' }}
+                <button className="btn btn-ghost" style={{ minHeight: 28, padding: '0 6px', fontSize: '0.8125rem', color: 'var(--red)' }}
                   onClick={() => handleDeleteSemester(sem.id)}>
                   ✕
                 </button>
@@ -544,19 +544,19 @@ export default function ConfigPage() {
                       {fmtDate(excl.date)}
                       {excl.reason && <span className="text-gray"> — {excl.reason}</span>}
                     </span>
-                    <button className="btn btn-ghost" style={{ minHeight: 24, padding: '0 6px', fontSize: '0.7rem', color: 'var(--red)' }}
+                    <button className="btn btn-ghost" style={{ minHeight: 24, padding: '0 6px', fontSize: '0.8125rem', color: 'var(--red)' }}
                       onClick={() => handleDeleteExclusion(sem.id, excl.id)}>✕</button>
                   </div>
                 ))}
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 8, marginTop: 8, alignItems: 'end' }}>
                   <div>
-                    <label className="form-label" style={{ fontSize: '0.75rem' }}>Fecha</label>
+                    <label className="form-label" style={{ fontSize: '0.8125rem' }}>Fecha</label>
                     <input type="date" className="form-input" style={{ fontSize: '0.8rem' }}
                       value={exclDate} onChange={(e) => setExclDate(e.target.value)} />
                   </div>
                   <div>
-                    <label className="form-label" style={{ fontSize: '0.75rem' }}>Motivo</label>
+                    <label className="form-label" style={{ fontSize: '0.8125rem' }}>Motivo</label>
                     <input type="text" className="form-input" style={{ fontSize: '0.8rem' }}
                       placeholder="Ej: Festivo" value={exclReason} onChange={(e) => setExclReason(e.target.value)} />
                   </div>

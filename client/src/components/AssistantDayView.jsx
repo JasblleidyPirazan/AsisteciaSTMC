@@ -5,7 +5,7 @@ import { useAuth } from '../hooks/useAuth';
 // Colores por nivel (bola) para que el asistente ubique su clase de un vistazo.
 const LEVEL_COLOR = {
   Roja: '#E8526A', Naranja: '#EA8A2E', Amarilla: '#E8A23B', Verde: '#1FA971',
-  Intermedio: '#7A5AF8', Avanzado: '#3F52A8',
+  Intermedio: '#7A5AF8', Avanzado: '#3D4E8A',
 };
 function levelColor(level) {
   return LEVEL_COLOR[level] || 'var(--gray-300)';
@@ -224,7 +224,7 @@ export default function AssistantDayView({ groups, loading, date, showRegular = 
                   <span className="legend-dot" style={{ background: color, width: 12, height: 12 }} />
                   <span className="font-medium">{g.code}</span>
                   {g.ballLevel && (
-                    <span className="badge" style={{ background: color, color: '#fff', fontSize: '0.68rem' }}>
+                    <span className="badge" style={{ background: color, color: '#fff', fontSize: '0.8125rem' }}>
                       {g.ballLevel}{g.subLevel ? ` ${g.subLevel}` : ''}
                     </span>
                   )}
@@ -274,7 +274,7 @@ export default function AssistantDayView({ groups, loading, date, showRegular = 
                     <div className="flex items-center gap-2">
                       <span className="font-medium">🔁 {m.title || 'Reposición grupal'}</span>
                       {assignedToMe && (
-                        <span className="badge badge-blue" style={{ fontSize: '0.68rem' }}>Asignada a ti</span>
+                        <span className="badge badge-blue" style={{ fontSize: '0.8125rem' }}>Asignada a ti</span>
                       )}
                     </div>
                     <div className="text-sm text-gray" style={{ marginTop: 4 }}>

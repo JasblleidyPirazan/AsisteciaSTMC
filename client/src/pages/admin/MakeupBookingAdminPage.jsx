@@ -324,7 +324,7 @@ export default function MakeupBookingAdminPage() {
                               </span>
                               {editable(slot) && (
                                 <span className="flex items-center gap-2">
-                                  <select className="form-input form-select" style={{ minHeight: 30, fontSize: '0.75rem', width: 'auto', maxWidth: 170 }}
+                                  <select className="form-input form-select" style={{ minHeight: 30, fontSize: '0.8125rem', width: 'auto', maxWidth: 170 }}
                                     value="" disabled={!!busy} title="Mover a otro turno"
                                     onChange={(e) => {
                                       const target = data.agenda.find((t) => `${t.date}|${t.key}` === e.target.value);

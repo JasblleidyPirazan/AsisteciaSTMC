@@ -13,7 +13,7 @@ import { toast } from '../../utils/toast';
 import { STUDENT_STATUS, StudentStatusBadge } from '../../utils/studentStatus';
 
 const BALL_COLOR = { Roja: '#E8526A', Naranja: '#EA8A2E', Verde: '#1FA971', Amarilla: '#E8A23B' };
-const AVATAR_COLORS = ['#3F52A8', '#4F9FB2', '#7A5AF8', '#E8A23B', '#1FA971', '#E8526A', '#6F7BA6'];
+const AVATAR_COLORS = ['#3D4E8A', '#4F9FB2', '#7A5AF8', '#E8A23B', '#1FA971', '#E8526A', '#6F7BA6'];
 
 function initials(name) {
   const p = String(name || '').trim().split(/\s+/);
@@ -843,13 +843,13 @@ export default function StudentsPage() {
                 {payments.payments.map((p) => (
                   <div key={p.id} className="home-list-row">
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div className="text-sm font-medium">{fmtCOP(p.amount)} <span className="badge badge-gray" style={{ fontSize: '0.66rem' }}>{PAYMENT_METHOD_LABEL[p.method] || p.method}</span></div>
+                      <div className="text-sm font-medium">{fmtCOP(p.amount)} <span className="badge badge-gray" style={{ fontSize: '0.8125rem' }}>{PAYMENT_METHOD_LABEL[p.method] || p.method}</span></div>
                       <div className="text-xs text-gray">
                         {fmtFullDate(p.paymentDate)}{p.receivedByName ? ` · recibió ${p.receivedByName}` : ''}{p.note ? ` · ${p.note}` : ''}
                       </div>
                     </div>
                     {canDeletePayment && (
-                      <button className="btn btn-ghost" style={{ minHeight: 26, padding: '0 6px', fontSize: '0.7rem', color: 'var(--red)' }}
+                      <button className="btn btn-ghost" style={{ minHeight: 26, padding: '0 6px', fontSize: '0.8125rem', color: 'var(--red)' }}
                         onClick={() => deletePayment(p.id)}>Eliminar</button>
                     )}
                   </div>
@@ -1551,7 +1551,7 @@ export default function StudentsPage() {
                         <span className="text-sm">{e.group?.code} <span className="text-xs text-gray">({e.enrollmentType === 'PRIMARY' ? 'Principal' : 'Secundario'})</span></span>
                         <button
                           className="btn btn-ghost"
-                          style={{ minHeight: 26, padding: '0 6px', fontSize: '0.7rem', color: 'var(--red)' }}
+                          style={{ minHeight: 26, padding: '0 6px', fontSize: '0.8125rem', color: 'var(--red)' }}
                           onClick={() => { handleRemoveGroup(manageTarget.id, gid); setManageTarget(null); }}
                         >
                           Quitar
@@ -1561,7 +1561,7 @@ export default function StudentsPage() {
                       <WeekdayPicker group={groups.find((g) => g.id === gid) || e.group} value={draft ? daysDraft[gid] : e.weekdays}
                         onChange={(v) => setDaysDraft({ ...daysDraft, [gid]: v })} />
                       {draft && (
-                        <button className="btn btn-primary mt-1" style={{ minHeight: 28, fontSize: '0.75rem' }}
+                        <button className="btn btn-primary mt-1" style={{ minHeight: 28, fontSize: '0.8125rem' }}
                           disabled={daysSaving === gid} onClick={() => saveEnrollmentDays(e)}>
                           {daysSaving === gid ? 'Guardando…' : 'Guardar días'}
                         </button>

@@ -129,7 +129,7 @@ export default function PayrollCalendar({ range, semester }) {
       )}
       {weeks.map((monday, wi) => (
         <div key={monday} className="table-wrap mb-4" style={{ border: '1px solid var(--border)', borderRadius: 12, overflow: 'hidden' }}>
-          <div style={{ background: 'var(--brand-indigo, #3F52A8)', color: '#fff', padding: '10px 14px', fontWeight: 700 }}>
+          <div style={{ background: 'var(--brand-indigo, #3D4E8A)', color: '#fff', padding: '10px 14px', fontWeight: 700 }}>
             Semana {wi + 1} ({monday} – {addDays(monday, 6)})
           </div>
           <table className="data-table" style={{ tableLayout: 'fixed' }}>
@@ -168,7 +168,7 @@ export default function PayrollCalendar({ range, semester }) {
                                   <span className="font-medium text-xs" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                     {s.code} · {s.professor}
                                   </span>
-                                  <span style={{ fontSize: '0.7rem' }}>{cs.ico}</span>
+                                  <span style={{ fontSize: '0.8125rem' }}>{cs.ico}</span>
                                 </div>
                                 {s.status !== 'CANCELADA' ? (
                                   <div className="flex items-center justify-between text-xs text-gray">

@@ -9,22 +9,29 @@
   /* Marca */
   --brand-navy: #141E45;
   --brand-navy-2: #1A2450;
-  --brand-indigo: #3F52A8;
-  --brand-violet: #7A5AF8;
-  --brand-aqua: #4F9FB2;
+  --brand-indigo: #3D4E8A;       /* índigo del loto (sistema de diseño Santa María OS) */
+  --brand-indigo-dark: #32406F;  /* hover / presionado */
+  --brand-indigo-light: #EAEFFB; /* fondo de seleccionado */
+  --brand-violet: #7A5AF8;       /* fuera de la paleta: no usar en pantallas nuevas */
+  --brand-aqua: #80C0D0;         /* aqua del loto: solo fondos y acentos, nunca texto */
+  --brand-aqua-dark: #2B6F80;    /* aqua para texto e íconos sobre blanco */
 
   /* Semánticos existentes remapeados a la nueva paleta (las páginas los heredan) */
-  --blue: #3F52A8;
-  --blue-dark: #33428A;
+  --blue: #3D4E8A;
+  --blue-dark: #32406F;
   --blue-light: #EAEFFB;
-  --primary: #3F52A8;
-  --green: #1FA971;
+  --primary: #3D4E8A;
+  --action-hover: #32406F;
+  --info: #3D4E8A;
+  --bg: #F4F6FC;
+  /* Tonos de significado oscurecidos para contraste AA (≥ 4,5:1 sobre blanco) */
+  --green: #157A52;
   --green-light: #E4F6EE;
-  --red: #E8526A;
+  --red: #C7354E;
   --red-light: #FCE9EC;
-  --yellow: #E8A23B;
+  --yellow: #9A6414;
   --yellow-light: #FBF0DD;
-  --orange: #E8A23B;
+  --orange: #9A6414;
   --orange-light: #FBF0DD;
 
   /* Neutrales con matiz lavanda */
@@ -33,8 +40,8 @@
   --gray-200: #E6EAF3;
   --gray-300: #C9D2EC;
   --gray-400: #8B96BE;
-  --gray-500: #7C8BA8;
-  --gray-600: #6F7BA6;
+  --gray-500: #5E6990;
+  --gray-600: #5E6990;
   --gray-700: #3F4A6B;
   --gray-800: #141E45;
 
@@ -45,11 +52,11 @@
   --border: #E6EAF3;
   --border-strong: #C9D2EC;
   --text: #141E45;
-  --text-soft: #6F7BA6;
+  --text-soft: #5E6990;
   --text-muted: #8B96BE;
-  --success: #1FA971;
-  --warning: #E8A23B;
-  --danger: #E8526A;
+  --success: #157A52;
+  --warning: #9A6414;
+  --danger: #C7354E;
 
   /* Radios */
   --radius: 14px;
@@ -57,6 +64,7 @@
   --r-sm: 10px;
   --r-md: 14px;
   --r-lg: 18px;
+  --r-xl: 24px;
   --r-pill: 999px;
 
   /* Sombras (con reflejo superior interno característico) */
@@ -65,14 +73,32 @@
   --shadow: 0 1px 2px rgba(20,30,69,0.06), 0 3px 10px rgba(20,30,69,0.06);
   --shadow-md: 0 8px 24px rgba(20,30,69,0.10);
   --shadow-lg: 0 18px 46px rgba(20,30,69,0.16);
-  --shadow-primary: 0 8px 20px rgba(63,82,168,0.32);
+  --shadow-primary: 0 8px 20px rgba(61,78,138,0.32);
 
   /* Gradientes */
-  --grad-primary: linear-gradient(135deg, #4A5DBE 0%, #3F52A8 100%);
+  --grad-primary: linear-gradient(135deg, #4A5D9E 0%, #3D4E8A 100%);
   --grad-sidebar: linear-gradient(180deg, #1A2450 0%, #141E45 100%);
   --grad-card: linear-gradient(180deg, #ffffff 0%, #FBFCFF 100%);
 
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Escala tipográfica (guía de diseño, sección 3): nada por debajo de 13 px */
+  --fs-h1: 1.375rem;
+  --fs-h2: 1.125rem;
+  --fs-h3: 1rem;
+  --fs-body: 1rem;
+  --fs-sm: 0.875rem;
+  --fs-xs: 0.8125rem;
+  --fs-kpi: 1.75rem;
+
+  /* Escala de espacios (múltiplos de 4 px) */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
 
   /* Content column width — widens on larger screens (see media queries) */
   --page-max: 480px;
@@ -85,8 +111,8 @@ body {
   /* Fondo lavanda del design system con acentos índigo/aqua muy sutiles. */
   background-color: #F4F6FC;
   background-image:
-    radial-gradient(1200px 620px at 100% -10%, rgba(63, 82, 168, 0.08), transparent 60%),
-    radial-gradient(1000px 520px at -10% 110%, rgba(79, 159, 178, 0.08), transparent 60%);
+    radial-gradient(1200px 620px at 100% -10%, rgba(61, 78, 138, 0.08), transparent 60%),
+    radial-gradient(1000px 520px at -10% 110%, rgba(128, 192, 208, 0.16), transparent 60%);
   background-attachment: fixed;
   color: var(--text);
   min-height: 100vh;
@@ -94,6 +120,15 @@ body {
 }
 
 #root { min-height: 100vh; }
+
+/* Foco visible con teclado (guía de diseño, accesibilidad): anillo índigo en todo
+   lo que se puede tocar. Solo con teclado (:focus-visible), no al tocar con el dedo. */
+:focus-visible {
+  outline: 3px solid var(--brand-indigo);
+  outline-offset: 2px;
+}
+.btn:focus-visible, .att-btn:focus-visible, .chip:focus-visible { outline-offset: 3px; }
+.app-shell-sidebar :focus-visible { outline-color: var(--brand-aqua); }
 
 /* Layout */
 .page { max-width: var(--page-max); margin: 0 auto; min-height: 100vh; background: #fff; }
@@ -111,6 +146,8 @@ body {
 .page-content { padding: 16px 20px; }
 
 /* Typography */
+/* Plus Jakarta Sans para títulos, Inter para cuerpo e interfaz (sistema de diseño Santa María OS) */
+h1, h2, h3, .font-display { font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: -0.01em; }
 h1 { font-size: 1.375rem; font-weight: 700; }
 h2 { font-size: 1.125rem; font-weight: 600; }
 h3 { font-size: 1rem; font-weight: 600; }
@@ -136,7 +173,7 @@ p { line-height: 1.5; }
 .btn-primary { background: var(--grad-primary); color: #fff; box-shadow: var(--shadow-primary), var(--inner-top); }
 .btn-primary:hover { filter: brightness(1.05); }
 .btn-success { background: var(--green); color: #fff; }
-.btn-success:hover { background: #15803d; }
+.btn-success:hover { filter: brightness(0.92); }
 .btn-danger { background: var(--red); color: #fff; }
 .btn-danger:hover { background: #b91c1c; }
 .btn-outline { background: #fff; color: var(--gray-800); border: 1.5px solid var(--gray-200); }
@@ -169,7 +206,7 @@ p { line-height: 1.5; }
 /* 4 botones P/A/J/N-A en pantallas angostas */
 @media (max-width: 380px) {
   .att-btn { min-width: 42px; min-height: 42px; font-size: 0.875rem; }
-  .att-btn.na { font-size: 0.72rem; }
+  .att-btn.na { font-size: var(--fs-xs); }
   .student-actions { gap: 6px; }
 }
 
@@ -193,7 +230,7 @@ p { line-height: 1.5; }
   align-items: center;
   padding: 2px 8px;
   border-radius: 99px;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   line-height: 1.5;
 }
@@ -224,7 +261,7 @@ p { line-height: 1.5; }
   transition: border-color 0.15s;
   min-height: 48px;
 }
-.form-input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(63,82,168,0.14); }
+.form-input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(61,78,138,0.14); }
 .form-select { appearance: none; }
 .form-error { font-size: 0.8125rem; color: var(--red); }
 
@@ -271,7 +308,7 @@ p { line-height: 1.5; }
   box-shadow: var(--shadow), var(--inner-top);
 }
 .stat-box .num { font-size: 1.75rem; font-weight: 700; }
-.stat-box .lbl { font-size: 0.75rem; color: var(--gray-600); margin-top: 2px; }
+.stat-box .lbl { font-size: var(--fs-xs); color: var(--gray-600); margin-top: 2px; }
 .stat-present .num { color: var(--green); }
 .stat-absent .num { color: var(--red); }
 .stat-justified .num { color: var(--yellow); }
@@ -372,7 +409,7 @@ p { line-height: 1.5; }
 .mt-2 { margin-top: 8px; }
 .mt-4 { margin-top: 16px; }
 .text-sm { font-size: 0.875rem; }
-.text-xs { font-size: 0.75rem; }
+.text-xs { font-size: var(--fs-xs); }
 .text-gray { color: var(--gray-600); }
 .text-center { text-align: center; }
 .font-bold { font-weight: 700; }
@@ -395,7 +432,7 @@ p { line-height: 1.5; }
 .card-grid > * { margin-bottom: 0; }
 
 /* Tablet: widen the content column and give it side borders + a bit of breathing room */
-@media (min-width: 768px) {
+@media (min-width: 640px) {
   :root { --page-max: 680px; }
   .page {
     border-left: 1px solid var(--gray-200);
@@ -438,7 +475,7 @@ p { line-height: 1.5; }
 }
 .data-table thead th {
   background: var(--gray-50);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--gray-600);
   text-transform: uppercase;
@@ -508,7 +545,7 @@ p { line-height: 1.5; }
   align-items: center;
   padding: 2px 8px;
   border-radius: 12px;
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
 }
 .mt-3 { margin-top: 12px; }
@@ -552,7 +589,7 @@ input.form-input, select.form-select, textarea.form-input {
   border: 1px solid var(--gray-300);
   background: #fff;
   color: var(--gray-700);
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   font-weight: 500;
   cursor: pointer;
   transition: background 0.15s, color 0.15s, border-color 0.15s;
@@ -638,7 +675,7 @@ input.form-input, select.form-select, textarea.form-input {
   box-shadow: var(--inner-top);
 }
 .nav-section {
-  font-size: 0.68rem;
+  font-size: var(--fs-xs);
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: #6F7BA6;
@@ -652,7 +689,7 @@ input.form-input, select.form-select, textarea.form-input {
   border-top: 1px solid rgba(255,255,255,0.08);
 }
 .app-shell-user {
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   color: #9AA6CE;
   padding: 4px 8px 10px;
   overflow: hidden;
@@ -715,7 +752,7 @@ input.form-input, select.form-select, textarea.form-input {
   box-shadow: var(--shadow-xs);
 }
 .topbar-brand { font-weight: 700; color: var(--brand-navy); font-size: 1rem; }
-.topbar-role { margin-left: auto; font-size: 0.78rem; color: var(--text-soft); }
+.topbar-role { margin-left: auto; font-size: var(--fs-xs); color: var(--text-soft); }
 .topbar-search {
   margin-left: auto; display: inline-flex; align-items: center; gap: 6px;
   padding: 7px 12px; border: 1px solid var(--border); background: #fff;
@@ -724,7 +761,7 @@ input.form-input, select.form-select, textarea.form-input {
 }
 .topbar-search:hover { color: var(--brand-navy); border-color: var(--brand-indigo, var(--blue)); }
 .topbar-search ~ .topbar-role { margin-left: 12px; }
-@media (max-width: 520px) { .topbar-search-hint { display: none; } }
+@media (max-width: 639px) { .topbar-search-hint { display: none; } }
 .app-shell-content { flex: 1 1 auto; padding: 18px; }
 /* Tarjeta de clase en el calendario de liquidación */
 .cal-card { display: block; width: 100%; text-align: left; border: 1px solid var(--border);
@@ -771,15 +808,15 @@ input.form-input, select.form-select, textarea.form-input {
   box-shadow: 0 20px 60px rgba(0,0,0,0.30); overflow: hidden; display: flex; flex-direction: column; max-height: 70vh; }
 .cmdk-input { border: none; border-bottom: 1px solid var(--border); padding: 16px 18px; font-size: 1rem; outline: none; width: 100%; }
 .cmdk-results { overflow-y: auto; padding: 6px; }
-.cmdk-section { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); padding: 8px 10px 4px; }
+.cmdk-section { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); padding: 8px 10px 4px; }
 .cmdk-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: none; background: none;
   padding: 9px 10px; border-radius: 8px; cursor: pointer; font: inherit; color: var(--text); }
-.cmdk-row.active { background: rgba(63,82,168,0.10); }
+.cmdk-row.active { background: rgba(61,78,138,0.10); }
 .cmdk-ico { font-size: 1rem; flex-shrink: 0; }
 .cmdk-label { font-weight: 600; }
-.cmdk-sub { margin-left: auto; font-size: 0.78rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
+.cmdk-sub { margin-left: auto; font-size: var(--fs-xs); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
 .cmdk-empty { padding: 20px; text-align: center; color: var(--text-muted); font-size: 0.9rem; }
-.cmdk-foot { border-top: 1px solid var(--border); padding: 8px 14px; font-size: 0.72rem; color: var(--text-muted); }
+.cmdk-foot { border-top: 1px solid var(--border); padding: 8px 14px; font-size: var(--fs-xs); color: var(--text-muted); }
 
 /* Página dentro del shell: pierde la columna blanca/centro; el shell manda */
 .app-shell-content .page {
@@ -827,14 +864,14 @@ input.form-input, select.form-select, textarea.form-input {
 .kpi-ico { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; margin-bottom: 12px; }
 .kpi-lbl { font-size: 0.8rem; color: var(--text-soft); margin-bottom: 4px; }
 .kpi-num { font-size: 2rem; font-weight: 700; line-height: 1; color: var(--text); }
-.kpi-sub { font-size: 0.75rem; margin-top: 6px; font-weight: 600; }
+.kpi-sub { font-size: var(--fs-xs); margin-top: 6px; font-weight: 600; }
 .legend-row { display: flex; align-items: center; justify-content: space-between; padding: 5px 0; font-size: 0.85rem; }
 .legend-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 8px; }
 /* Nombre/código clicable dentro de tablas: se ve como enlace, no como botón */
 .link-name { background: none; border: none; padding: 0; margin: 0; cursor: pointer;
   color: var(--brand-indigo, var(--blue)); font: inherit; text-align: left; }
 .link-name:hover { text-decoration: underline; }
-.avatar { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 0.78rem; flex-shrink: 0; }
+.avatar { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: var(--fs-xs); flex-shrink: 0; }
 .load-bar { height: 8px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
 .load-bar > span { display: block; height: 100%; border-radius: 99px; }
 .home-list-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--gray-100); }
@@ -857,7 +894,7 @@ input.form-input, select.form-select, textarea.form-input {
 .sched-hour { font-weight: 700; color: var(--text-muted); font-size: 0.85rem; white-space: nowrap; padding: 10px 8px !important; }
 .sched-free { color: var(--gray-400); font-size: 0.8rem; text-align: center; padding: 14px 0 !important; background: var(--surface-2, var(--gray-50)); border-radius: 10px; }
 .sched-cell { background: var(--surface, #fff); border: 1px solid var(--border, var(--gray-200)); border-radius: 10px; padding: 8px 10px; }
-.sched-students { list-style: none; margin: 6px 0 0; padding: 6px 0 0; border-top: 1px dashed var(--gray-200); font-size: 0.72rem; color: var(--text-muted); }
+.sched-students { list-style: none; margin: 6px 0 0; padding: 6px 0 0; border-top: 1px dashed var(--gray-200); font-size: var(--fs-xs); color: var(--text-muted); }
 .sched-students li { padding: 1px 0; }
 @media print { .no-print { display: none !important; } .app-shell-sidebar, .app-shell-topbar { display: none !important; } }
 
@@ -879,6 +916,6 @@ input.form-input, select.form-select, textarea.form-input {
 /* Seguimiento de Estudiantes (Reportes → Estudiantes): tabla densa — son
    muchas columnas numéricas y deben caber sin desplazamiento horizontal. */
 .tracking-table th, .tracking-table td { padding: 8px 9px; }
-.tracking-table thead th { font-size: 0.68rem; letter-spacing: 0.02em; }
+.tracking-table thead th { font-size: var(--fs-xs); letter-spacing: 0.02em; }
 .tracking-table tbody td { font-size: 0.85rem; }
 .tracking-table tfoot td { padding: 10px 9px; font-size: 0.85rem; }

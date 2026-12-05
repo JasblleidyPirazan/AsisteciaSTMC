@@ -80,7 +80,7 @@ export default function StrategyPage() {
           <>
             {/* ===== Indicadores principales ===== */}
             <div className="home-kpis">
-              <StatCard icon="👥" tint={{ bg: 'rgba(63,82,168,0.12)', fg: '#3F52A8' }}
+              <StatCard icon="👥" tint={{ bg: 'rgba(61,78,138,0.12)', fg: '#3D4E8A' }}
                 label="Estudiantes activos" value={d.students.active}
                 sub={`+${d.students.newThisPeriod} nuevos en el período`} subColor="var(--success)" />
               <StatCard icon="🎾" tint={{ bg: 'rgba(79,159,178,0.14)', fg: '#4F9FB2' }}
@@ -103,7 +103,7 @@ export default function StrategyPage() {
                 label="Conversión de matrícula" value={d.students.conversionPct != null ? `${d.students.conversionPct}%` : '—'}
                 sub={`✅ ${d.students.matriculados} matriculados · 🔵 ${d.students.inscritos} inscritos · 📝 ${d.students.preinscritos ?? 0} preinscritos`}
                 subColor={(d.students.inscritos + (d.students.preinscritos ?? 0)) > 0 ? 'var(--warning)' : 'var(--success)'} />
-              <StatCard icon="🗓️" tint={{ bg: 'rgba(63,82,168,0.12)', fg: '#3F52A8' }}
+              <StatCard icon="🗓️" tint={{ bg: 'rgba(61,78,138,0.12)', fg: '#3D4E8A' }}
                 label="Cumplimiento de clases" value={d.operations.compliancePct != null ? `${d.operations.compliancePct}%` : '—'}
                 sub={`${d.operations.realized} realizadas · ${d.operations.cancelled} canceladas (${d.operations.cancelledRain} 🌧️)`}
                 subColor={trafficColor(d.operations.compliancePct, { good: 90, warn: 75 })} />

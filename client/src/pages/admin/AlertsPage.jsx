@@ -111,7 +111,7 @@ export default function AlertsPage() {
                   <div className="flex gap-2 mt-1" style={{ flexWrap: 'wrap' }}>
                     {g.students.map((s) => (
                       <button key={s.id} className="btn btn-ghost"
-                        style={{ minHeight: 28, fontSize: '0.75rem', padding: '0 8px' }}
+                        style={{ minHeight: 28, fontSize: '0.8125rem', padding: '0 8px' }}
                         onClick={() => setPanelStudentId(s.id)} title="Ver ficha rápida">
                         {s.name} ›
                       </button>

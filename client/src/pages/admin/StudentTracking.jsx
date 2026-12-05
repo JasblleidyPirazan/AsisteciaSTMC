@@ -286,7 +286,7 @@ export default function StudentTracking() {
                     <td className="num" style={{ color: r.justified > 0 ? 'var(--blue)' : 'var(--gray-400)' }}>{r.justified || '—'}</td>
                     <td className="num text-gray">{r.na || '—'}</td>
                     <td className="num" style={{ color: r.makeup > 0 ? 'var(--brand-violet)' : 'var(--gray-400)' }}>{r.makeup || '—'}</td>
-                    <td className="num" style={{ color: r.rain > 0 ? 'var(--brand-aqua)' : 'var(--gray-400)' }}>{r.rain || '—'}</td>
+                    <td className="num" style={{ color: r.rain > 0 ? 'var(--brand-aqua-dark)' : 'var(--gray-400)' }}>{r.rain || '—'}</td>
                     <td className="num font-medium">{r.total}</td>
                     <td style={{ minWidth: 108 }}><PctBar pct={r.pct} semaforo={r.semaforo} /></td>
                     <td style={{ textAlign: 'center' }}>

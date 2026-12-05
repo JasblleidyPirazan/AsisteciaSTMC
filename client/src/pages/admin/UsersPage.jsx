@@ -193,12 +193,12 @@ export default function UsersPage() {
                   </div>
                   {u.manageable && (
                     <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-                      <button className="btn btn-ghost" style={{ minHeight: 32, padding: '0 8px', fontSize: '0.75rem' }}
+                      <button className="btn btn-ghost" style={{ minHeight: 32, padding: '0 8px', fontSize: '0.8125rem' }}
                         onClick={() => { setResetTarget(u); setResetPassword(''); setResetError(''); }}>
                         Contraseña
                       </button>
                       <button className="btn btn-ghost"
-                        style={{ minHeight: 32, padding: '0 8px', fontSize: '0.75rem', color: u.active ? 'var(--red)' : 'var(--green)' }}
+                        style={{ minHeight: 32, padding: '0 8px', fontSize: '0.8125rem', color: u.active ? 'var(--red)' : 'var(--green)' }}
                         onClick={() => toggleActive(u)}>
                         {u.active ? 'Desactivar' : 'Reactivar'}
                       </button>
