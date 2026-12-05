@@ -33,7 +33,7 @@ export default function GroupCard({ group, session, reportedByMe, mismatch, onCl
         <div className="flex items-center gap-2">
           <h3>{group.code}</h3>
           {mark && (
-            <span className={`badge ${mark.cls}`} style={{ fontSize: '0.72rem', fontWeight: 700 }}>
+            <span className={`badge ${mark.cls}`} style={{ fontSize: '0.8125rem', fontWeight: 700 }}>
               {mark.label}
             </span>
           )}

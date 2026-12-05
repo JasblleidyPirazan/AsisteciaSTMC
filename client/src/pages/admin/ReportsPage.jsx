@@ -109,7 +109,7 @@ export default function ReportsPage() {
             <button
               key={t}
               className={`btn ${tab === i ? 'btn-primary' : 'btn-outline'}`}
-              style={{ minHeight: 34, fontSize: '0.78rem', padding: '0 10px' }}
+              style={{ minHeight: 34, fontSize: '0.8125rem', padding: '0 10px' }}
               onClick={() => setTab(i)}
             >
               {t}

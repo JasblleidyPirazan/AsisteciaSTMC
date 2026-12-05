@@ -68,7 +68,7 @@ export default function Step4Summary({ group, session, substitute, assistant, re
             <span className="text-sm">
               {r.name}
               {r.attendanceType === 'REPOSICION' && (
-                <span className="badge badge-blue" style={{ marginLeft: 6, fontSize: '0.65rem' }}>repo</span>
+                <span className="badge badge-blue" style={{ marginLeft: 6, fontSize: '0.8125rem' }}>repo</span>
               )}
             </span>
             <span className={`badge ${STATUS_COLORS[r.status]}`}>{STATUS_TEXT[r.status] || r.status}</span>

@@ -128,7 +128,7 @@ export default function EnrollmentRequestsPage() {
                     )}
                     {r.paymentProof && (
                       <button type="button" className="btn btn-ghost"
-                        style={{ minHeight: 28, padding: '0 10px', fontSize: '0.78rem' }}
+                        style={{ minHeight: 28, padding: '0 10px', fontSize: '0.8125rem' }}
                         onClick={() => setViewing(r.paymentProof)}>
                         Ver comprobante 🖼
                       </button>
@@ -141,14 +141,14 @@ export default function EnrollmentRequestsPage() {
                   <div style={{ background: 'var(--gray-50)', borderRadius: 6, padding: '6px 10px', marginBottom: 6 }}>
                     {r.preferredGroup && (
                       <div className="text-sm">
-                        <span style={{ background: 'var(--green)', color: '#fff', borderRadius: 3, padding: '1px 5px', fontSize: '0.68rem', marginRight: 5 }}>PRINCIPAL</span>
+                        <span style={{ background: 'var(--green)', color: '#fff', borderRadius: 3, padding: '1px 5px', fontSize: '0.8125rem', marginRight: 5 }}>PRINCIPAL</span>
                         {r.preferredGroup.code} · {r.preferredGroup.startTime}–{r.preferredGroup.endTime}
                         {r.preferredGroup.ballLevel && ` · ${r.preferredGroup.ballLevel}`}
                       </div>
                     )}
                     {r.preferredSecondaryGroup && (
                       <div className="text-sm mt-1">
-                        <span style={{ background: 'var(--blue)', color: '#fff', borderRadius: 3, padding: '1px 5px', fontSize: '0.68rem', marginRight: 5 }}>SECUNDARIO</span>
+                        <span style={{ background: 'var(--blue)', color: '#fff', borderRadius: 3, padding: '1px 5px', fontSize: '0.8125rem', marginRight: 5 }}>SECUNDARIO</span>
                         {r.preferredSecondaryGroup.code} · {r.preferredSecondaryGroup.startTime}–{r.preferredSecondaryGroup.endTime}
                         {r.preferredSecondaryGroup.ballLevel && ` · ${r.preferredSecondaryGroup.ballLevel}`}
                       </div>

@@ -169,9 +169,9 @@ export default function AssistantsPage() {
                       <td className="text-gray">{a.user?.email || '— sin cuenta'}</td>
                       <td className="num">
                         <div className="flex gap-1" style={{ justifyContent: 'flex-end' }}>
-                          <button className="btn btn-ghost" style={{ minHeight: 30, padding: '0 8px', fontSize: '0.78rem' }}
+                          <button className="btn btn-ghost" style={{ minHeight: 30, padding: '0 8px', fontSize: '0.8125rem' }}
                             onClick={() => openEdit(a)}>Editar</button>
-                          <button className="btn btn-ghost" style={{ minHeight: 30, padding: '0 8px', fontSize: '0.78rem', color: 'var(--red)' }}
+                          <button className="btn btn-ghost" style={{ minHeight: 30, padding: '0 8px', fontSize: '0.8125rem', color: 'var(--red)' }}
                             onClick={() => handleDeactivate(a.id)}>Desactivar</button>
                         </div>
                       </td>

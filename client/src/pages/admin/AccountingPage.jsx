@@ -664,7 +664,7 @@ export default function AccountingPage() {
                   <StatCard icon="💵" tint={{ bg: 'rgba(31,169,113,0.14)', fg: '#1FA971' }}
                     label="Total de ingresos" value={fmt(incomeView.totals.total)}
                     sub={`${incomeView.totals.count} pago${incomeView.totals.count !== 1 ? 's' : ''}${hasFilter ? ' (filtrado)' : ' registrados'}`} />
-                  <StatCard icon="✓" tint={{ bg: 'rgba(63,82,168,0.12)', fg: '#3F52A8' }}
+                  <StatCard icon="✓" tint={{ bg: 'rgba(61,78,138,0.12)', fg: '#3D4E8A' }}
                     label="Verificado" value={fmt(incomeView.totals.verifiedTotal)}
                     sub={`${incomeView.totals.verifiedCount} pago${incomeView.totals.verifiedCount !== 1 ? 's' : ''} conciliados`} subColor="var(--success)" />
                   <StatCard icon="⏳" tint={{ bg: 'rgba(232,162,59,0.14)', fg: '#E8A23B' }}
@@ -778,7 +778,7 @@ export default function AccountingPage() {
             {tab === 'expenses' && (
               <>
                 <div className="home-kpis">
-                  <StatCard icon="📤" tint={{ bg: 'rgba(63,82,168,0.12)', fg: '#3F52A8' }}
+                  <StatCard icon="📤" tint={{ bg: 'rgba(61,78,138,0.12)', fg: '#3D4E8A' }}
                     label="Gasto causado total" value={fmt(totalAccrued)}
                     sub={`${fmt(expenses.totals.accruedTotal)} nómina + ${fmt(operating.totals.total)} operativos`} />
                   <StatCard icon="🎾" tint={{ bg: 'rgba(122,90,248,0.14)', fg: '#7A5AF8' }}
@@ -827,7 +827,7 @@ export default function AccountingPage() {
                                 : <span className="badge badge-blue">Abierta</span>}
                             </td>
                             <td>
-                              <button className="btn btn-ghost" style={{ minHeight: 28, fontSize: '0.75rem', padding: '0 8px' }}
+                              <button className="btn btn-ghost" style={{ minHeight: 28, fontSize: '0.8125rem', padding: '0 8px' }}
                                 onClick={() => navigate('/admin/payroll')}>Ver</button>
                             </td>
                           </tr>
@@ -920,7 +920,7 @@ export default function AccountingPage() {
             {tab === 'operating' && (
               <>
                 <div className="home-kpis">
-                  <StatCard icon="🧾" tint={{ bg: 'rgba(63,82,168,0.12)', fg: '#3F52A8' }}
+                  <StatCard icon="🧾" tint={{ bg: 'rgba(61,78,138,0.12)', fg: '#3D4E8A' }}
                     label="Causado en el rango" value={fmt(operating.totals.total)}
                     sub={`${operating.totals.count} cobro${operating.totals.count !== 1 ? 's' : ''} de quincena`} />
                   <StatCard icon="🔁" tint={{ bg: 'rgba(122,90,248,0.14)', fg: '#7A5AF8' }}
@@ -1014,9 +1014,9 @@ export default function AccountingPage() {
                                 ) : <span className="text-gray">—</span>}
                               </td>
                               <td style={{ whiteSpace: 'nowrap' }}>
-                                <button className="btn btn-ghost" style={{ minHeight: 28, fontSize: '0.75rem', padding: '0 8px' }}
+                                <button className="btn btn-ghost" style={{ minHeight: 28, fontSize: '0.8125rem', padding: '0 8px' }}
                                   onClick={() => openEditExpense(d)}>✏️</button>
-                                <button className="btn btn-ghost" style={{ minHeight: 28, fontSize: '0.75rem', padding: '0 8px', color: 'var(--red)' }}
+                                <button className="btn btn-ghost" style={{ minHeight: 28, fontSize: '0.8125rem', padding: '0 8px', color: 'var(--red)' }}
                                   onClick={() => handleArchiveExpense(d)} title="Archivar">🗄️</button>
                               </td>
                             </tr>
@@ -1119,7 +1119,7 @@ export default function AccountingPage() {
                     sub={`nómina ${fmt(balance.totals.payrollAccrued)} · operativos ${fmt(balance.totals.operatingAccrued)}`} />
                   <StatCard icon={balance.totals.net >= 0 ? '📈' : '📉'}
                     tint={balance.totals.net >= 0
-                      ? { bg: 'rgba(63,82,168,0.12)', fg: '#3F52A8' }
+                      ? { bg: 'rgba(61,78,138,0.12)', fg: '#3D4E8A' }
                       : { bg: 'rgba(232,82,106,0.12)', fg: '#E8526A' }}
                     label="Resultado neto" value={fmt(balance.totals.net)}
                     sub={balance.totals.net >= 0 ? 'superávit' : 'déficit'}
@@ -1189,7 +1189,7 @@ export default function AccountingPage() {
             {tab === 'students' && studentsTuition && (
               <>
                 <div className="home-kpis">
-                  <StatCard icon="🎓" tint={{ bg: 'rgba(63,82,168,0.12)', fg: '#3F52A8' }}
+                  <StatCard icon="🎓" tint={{ bg: 'rgba(61,78,138,0.12)', fg: '#3D4E8A' }}
                     label="Valor esperado" value={fmt(studentsView.totals.expected)}
                     sub={`${studentsView.totals.students} estudiante${studentsView.totals.students !== 1 ? 's' : ''}${studentsHasFilter ? ' (filtrado)' : ' activos'}`} />
                   <StatCard icon="💵" tint={{ bg: 'rgba(31,169,113,0.14)', fg: '#1FA971' }}

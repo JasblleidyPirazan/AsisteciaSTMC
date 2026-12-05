@@ -265,7 +265,7 @@ export default function GroupsPage() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8 }} className="mb-3">
           <div className="stat-box"><div className="num">{summary.activos}</div><div className="lbl">Activos</div></div>
           <div className="stat-box"><div className="num" style={{ color: 'var(--gray-400)' }}>{summary.inactivos}</div><div className="lbl">Inactivos</div></div>
-          <div className="stat-box"><div className="num" style={{ color: 'var(--brand-aqua)' }}>{summary.canchas}</div><div className="lbl">Canchas</div></div>
+          <div className="stat-box"><div className="num" style={{ color: 'var(--brand-aqua-dark)' }}>{summary.canchas}</div><div className="lbl">Canchas</div></div>
         </div>
 
         <div className="flex items-center gap-2 mb-3" style={{ flexWrap: 'wrap' }}>
@@ -458,7 +458,7 @@ export default function GroupsPage() {
                     <td className="text-sm text-gray">{g.deactivationReason || '—'}</td>
                     {canEdit && (
                       <td className="num">
-                        <button className="btn btn-ghost" style={{ minHeight: 28, padding: '0 8px', fontSize: '0.72rem', color: 'var(--green)' }}
+                        <button className="btn btn-ghost" style={{ minHeight: 28, padding: '0 8px', fontSize: '0.8125rem', color: 'var(--green)' }}
                           onClick={() => handleReactivate(g)}>Reactivar</button>
                       </td>
                     )}
@@ -500,12 +500,12 @@ export default function GroupsPage() {
                     {canEdit && (
                       <td className="num">
                         <div className="flex gap-1" style={{ justifyContent: 'flex-end' }}>
-                          <button className="btn btn-ghost" style={{ minHeight: 28, padding: '0 8px', fontSize: '0.72rem' }}
+                          <button className="btn btn-ghost" style={{ minHeight: 28, padding: '0 8px', fontSize: '0.8125rem' }}
                             onClick={() => startEdit(g)}>Editar</button>
-                          <button className="btn btn-ghost" style={{ minHeight: 28, padding: '0 8px', fontSize: '0.72rem', color: 'var(--red)' }}
+                          <button className="btn btn-ghost" style={{ minHeight: 28, padding: '0 8px', fontSize: '0.8125rem', color: 'var(--red)' }}
                             onClick={() => { setDeactivateTarget(g); setDeactivateReason(''); }}>Desactivar</button>
                           {canHardDelete && (
-                            <button className="btn btn-ghost" style={{ minHeight: 28, padding: '0 8px', fontSize: '0.72rem', color: 'var(--red)', fontWeight: 700 }}
+                            <button className="btn btn-ghost" style={{ minHeight: 28, padding: '0 8px', fontSize: '0.8125rem', color: 'var(--red)', fontWeight: 700 }}
                               onClick={() => { setHardDelTarget(g); setHardDelText(''); }}>Eliminar</button>
                           )}
                         </div>

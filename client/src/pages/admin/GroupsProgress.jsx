@@ -198,7 +198,7 @@ function SummaryTable({ groups, plan }) {
       {/* Compacta: encabezados que se parten en dos líneas y celdas angostas para
           que quepa en la ventana sin scroll horizontal. */}
       <style>{'.summary-compact th, .summary-compact td { padding: 6px 4px; }'}</style>
-      <table className="data-table summary-compact" style={{ width: '100%', fontSize: '0.76rem' }}>
+      <table className="data-table summary-compact" style={{ width: '100%', fontSize: '0.8125rem' }}>
         <thead>
           <tr>
             {COLS.map((c) => (
