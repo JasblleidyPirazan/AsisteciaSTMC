@@ -167,12 +167,30 @@ function buildLedger(input) {
       sinEstudiantesItems.push({ date: s.date, groupCode: groupCode(s.groupId) });
     }
   }
+  // Cierre anticipado del semestre (nota 76): el admin cerró el semestre de un
+  // estudiante al que aún le faltaban clases y se dan por vistas, con la fecha
+  // del cierre. Se topan en lo que le falta, así un reporte tardío de una clase
+  // anterior no lo pasa del paquete; y si después le suman clases al paquete, no
+  // las cubre solas (hay que deshacer el cierre).
+  const assumedStored = Number(input.finSemestre?.assumedClasses) || 0;
+  let cierreItem = null;
+  if (assumedStored > 0) {
+    const real = events.reduce((acc, e) => acc + e.units, 0);
+    const asumidas = round1(Math.min(assumedStored, Math.max(0, paquete.total - real)));
+    if (asumidas > 0) {
+      cierreItem = { date: ds(input.finSemestre.endDate), units: asumidas };
+      events.push({ date: cierreItem.date, units: asumidas, kind: 'cierre' });
+    }
+  }
   const sumKind = (kind) => events.filter((e) => e.kind === kind).reduce((acc, e) => acc + e.units, 0);
   const consumidasTotal = round1(events.reduce((acc, e) => acc + e.units, 0));
   const consumidas = {
     presentes: round1(sumKind('presentes')),
     ausentes: round1(sumKind('ausentes')),
     reposicionesVistas: round1(sumKind('reposiciones')),
+    // Clases dadas por vistas al cerrar el semestre (nota 76); 0 si no hubo cierre anticipado
+    cierre: round1(sumKind('cierre')),
+    cierreItem,
     total: consumidasTotal,
     excedente: Math.max(0, round1(consumidasTotal - paquete.total)),
     // Las clases derivadas de D2 (sin registro), para que el detalle clase a clase las muestre
@@ -407,6 +425,8 @@ function buildLedger(input) {
       confirmadoPor: input.finSemestre.confirmedByName || null,
       confirmadoEl: input.finSemestre.createdAt || null,
       nota: input.finSemestre.note || null,
+      // Clases que se dieron por vistas al cerrar (cierre anticipado, nota 76)
+      asumidas: Number(input.finSemestre.assumedClasses) || 0,
     } : null,
     // Se conserva para que la ruta lo quite a los roles sin acceso económico
     tuition: { totalPaid, expectedTotal },
@@ -491,7 +511,7 @@ function ledgerBrief(l) {
     status: l.status,
     semaforo: l.semaforo,
     paquete: { adquiridas: l.paquete.adquiridas, previas: l.paquete.previas, total: l.paquete.total },
-    consumidas: { total: l.consumidas.total, excedente: l.consumidas.excedente },
+    consumidas: { total: l.consumidas.total, excedente: l.consumidas.excedente, cierre: l.consumidas.cierre || 0 },
     pendientes: {
       total: l.pendientes.total,
       cubreCalendario: l.pendientes.cubreCalendario,
@@ -501,7 +521,7 @@ function ledgerBrief(l) {
     },
     reposicion: { derecho: l.reposicion.derecho, pendientes: l.reposicion.pendientes, porAgendar: l.reposicion.porAgendar },
     graduadoEl: l.graduadoEl,
-    finSemestre: l.finSemestre ? { fecha: l.finSemestre.fecha, grupos: l.finSemestre.grupos } : null,
+    finSemestre: l.finSemestre ? { fecha: l.finSemestre.fecha, grupos: l.finSemestre.grupos, asumidas: l.finSemestre.asumidas || 0 } : null,
   };
 }
 

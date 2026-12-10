@@ -2,7 +2,7 @@
 
 > **Generated file — do not edit by hand.** It is produced from `server/src/services/dataDictionary.js` by `cd server && npm run docs:dictionary`. The same module feeds the *Data Dictionary* sheet of the full database export, so the document and the exported workbook always describe the same schema. A unit test (`tests/unit/dataDictionary.test.js`) fails if `schema.prisma` gains, renames or drops anything that is not documented here.
 
-**Engine:** PostgreSQL (Prisma ORM v5, versioned migrations) · **Tables:** 31 · **Enums:** 16 · **Columns:** 292
+**Engine:** PostgreSQL (Prisma ORM v5, versioned migrations) · **Tables:** 31 · **Enums:** 16 · **Columns:** 293
 
 ## Conventions
 
@@ -29,7 +29,7 @@
 | [`professors`](#professors) | `Professor` | Teaching staff. |
 | [`assistants`](#assistants) | `Assistant` | Assistants who accompany classes. |
 | [`students`](#students) | `Student` | Students of the academy. |
-| [`student_semester_ends`](#student_semester_ends) | `StudentSemesterEnd` | Semester end of a student: an admin confirms that a student who already consumed the whole class package (GRADUADO) is leaving. |
+| [`student_semester_ends`](#student_semester_ends) | `StudentSemesterEnd` | Semester end of a student: an admin confirms that a student who already consumed the whole class package (GRADUADO) is leaving — or closes it early, counting the remaining classes as given (assumed_classes). |
 
 **Money in**
 
@@ -268,9 +268,9 @@ Students of the academy. The commercial status (trial / pre-enrolled / enrolled 
 
 ### `student_semester_ends`
 
-*Prisma model:* `StudentSemesterEnd` · *area:* People · *columns:* 10
+*Prisma model:* `StudentSemesterEnd` · *area:* People · *columns:* 11
 
-Semester end of a student: an admin confirms that a student who already consumed the whole class package (GRADUADO) is leaving. The student is removed from every group (and therefore from the attendance rosters) and this row stays as the historical record of the semester. One per student and semester. The ledger keeps counting the closed enrollments (from the snapshot) up to end_date, so the package figures do not change.
+Semester end of a student: an admin confirms that a student who already consumed the whole class package (GRADUADO) is leaving — or closes it early, counting the remaining classes as given (assumed_classes). The student is removed from every group (and therefore from the attendance rosters) and this row stays as the historical record of the semester. One per student and semester. The ledger keeps counting the closed enrollments (from the snapshot) up to end_date, so the package figures do not change.
 
 | Column | Type | Null | Key | Description |
 |---|---|---|---|---|
@@ -280,7 +280,8 @@ Semester end of a student: an admin confirms that a student who already consumed
 | `end_date` | date | no |  | Semester end date of the student, chosen by the admin (not before the class that completed the package nor the last recorded class; not in the future). |
 | `groups` | jsonb | no |  | Snapshot of the enrollments removed: [{groupId, code, enrollmentType, enrolledAt, weekdays, group: {schedule days, createdAt, ballLevel, professor}}]. Feeds the ledger and the undo. |
 | `summary` | jsonb | yes |  | Snapshot of the ledger figures on the confirmation day (package, consumed, attendance, make-ups). |
-| `note` | text | yes |  | Optional remark of the admin (max 500). |
+| `note` | text | yes |  | Remark of the admin (max 500). Required for an early close (assumed_classes > 0). |
+| `assumed_classes` | numeric(5,1) | no |  | Early close (note 76): classes the student still had to take when the admin closed the semester; the ledger counts them as given on end_date (capped so consumed never exceeds the package). 0 for a regular semester end of a GRADUADO student. |
 | `confirmed_by_id` | text | yes |  | User who confirmed. |
 | `confirmed_by_name` | text | yes |  | Who confirmed, as text (audit). |
 | `created_at` | timestamp | no |  | When it was confirmed. |

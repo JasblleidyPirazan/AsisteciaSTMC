@@ -1,10 +1,15 @@
-// Fin de semestre del estudiante (nota 73) — reglas puras, sin Prisma.
+// Fin de semestre del estudiante (notas 73 y 76) — reglas puras, sin Prisma.
 //
-// Cuando un estudiante ya consumió todo su paquete (🎓 GRADUADO, sale del
-// ledger) el admin confirma que se retira y registra la FECHA DE FIN DE
-// SEMESTRE. Con eso se le quitan las matrículas (sale de los grupos y de las
-// listas de asistencia) y queda una fila `StudentSemesterEnd` como registro
-// histórico, con la foto de sus grupos y de sus cifras al cierre.
+// El admin registra la FECHA DE FIN DE SEMESTRE de un estudiante que se retira.
+// Con eso se le quitan las matrículas (sale de los grupos y de las listas de
+// asistencia) y queda una fila `StudentSemesterEnd` como registro histórico,
+// con la foto de sus grupos y de sus cifras al cierre.
+//
+//  · 🎓 GRADUADO (ya consumió su paquete): fin de semestre normal (nota 73).
+//  · Le faltan clases: CIERRE ANTICIPADO (nota 76). Las clases que le faltaban
+//    se dan por vistas (`assumedClasses`): sale del conteo de reposiciones y
+//    reprogramación y queda como si hubiera completado el paquete. Exige una
+//    observación con el motivo.
 //
 // Este módulo decide si se puede registrar, qué fecha sugerir y qué foto guardar.
 
@@ -19,11 +24,18 @@ function isValidDate(s) {
 
 const maxDate = (...ds) => ds.filter(Boolean).sort().pop() || null;
 
+/** Clases que se darían por vistas al cerrar hoy (0 si ya completó el paquete). */
+function assumedClassesFor(ledger) {
+  return Math.max(0, Number(ledger?.pendientes?.total) || 0);
+}
+
 /**
- * Fecha que se propone: la clase con la que completó su paquete (`graduadoEl`)
- * o, si siguió viniendo después, su última clase registrada. Nunca después de hoy.
+ * Fecha que se propone. Graduado: la clase con la que completó su paquete
+ * (`graduadoEl`) o, si siguió viniendo después, su última clase registrada.
+ * Cierre anticipado: hoy (se retira ahora). Nunca después de hoy.
  */
 function suggestEndDate({ ledger, lastClassDate = null, today }) {
+  if (assumedClassesFor(ledger) > 0) return today;
   const d = maxDate(ledger?.graduadoEl || null, lastClassDate);
   if (!d) return today;
   return d > today ? today : d;
@@ -39,23 +51,24 @@ function suggestEndDate({ ledger, lastClassDate = null, today }) {
  *   lastClassDate  fecha de su última clase registrada en la ventana (o null)
  *   window         ventana del semestre { from, to } (D4)
  *   today          'YYYY-MM-DD' (Bogotá)
+ *   note           observación (obligatoria en el cierre anticipado)
+ *   requireNote    false en la vista previa (la nota aún no se ha escrito)
  */
-function validateSemesterEnd({ ledger, existing = null, endDate, lastClassDate = null, window = null, today, note = null }) {
+function validateSemesterEnd({ ledger, existing = null, endDate, lastClassDate = null, window = null, today, note = null, requireNote = true }) {
   if (!ledger) return { status: 409, error: 'No hay un semestre activo: no hay paquete que cerrar.' };
   if (existing) {
     const when = existing.endDate instanceof Date ? existing.endDate.toISOString().slice(0, 10) : String(existing.endDate).slice(0, 10);
     return { status: 409, error: `Ya tiene registrado el fin de semestre (${when}).` };
   }
-  if (ledger.status !== 'GRADUADO') {
-    const faltan = ledger.pendientes?.total;
-    const why = ledger.status === 'INACTIVO' ? 'está inactivo'
-      : ledger.status === 'SUSPENDIDO' ? 'está suspendido'
-        : ledger.status === 'PRUEBA' ? 'es de clase de prueba'
-          : !(ledger.paquete?.total > 0) ? 'no tiene paquete de clases'
-            : `le faltan ${faltan} clase${faltan === 1 ? '' : 's'} de su paquete`;
+  if (ledger.status === 'INACTIVO') return { status: 409, error: 'No se puede cerrar el semestre: el estudiante está inactivo.' };
+  if (ledger.status === 'PRUEBA') return { status: 409, error: 'No se puede cerrar el semestre: es de clase de prueba.' };
+  if (!(ledger.paquete?.total > 0)) return { status: 409, error: 'No se puede cerrar el semestre: no tiene paquete de clases.' };
+  const early = assumedClassesFor(ledger) > 0;
+  if (early && requireNote && !(typeof note === 'string' && note.trim())) {
+    const n = assumedClassesFor(ledger);
     return {
-      status: 409,
-      error: `Solo se registra el fin de semestre a quien ya completó su paquete (🎓 Graduado): ${why}.`,
+      status: 400,
+      error: `Le faltan ${n} clase${n === 1 ? '' : 's'}: para cerrar el semestre y darlas por vistas escribe el motivo en la observación.`,
     };
   }
   if (!isValidDate(endDate)) return { status: 400, error: 'La fecha de fin de semestre no es válida (AAAA-MM-DD).' };
@@ -92,6 +105,9 @@ function summarySnapshot(ledger, { semester = null } = {}) {
     status: ledger.status,
     tuitionStatus: ledger.tuitionStatus,
     graduadoEl: ledger.graduadoEl,
+    // Cierre anticipado: lo que le faltaba y se da por visto (nota 76)
+    asumidas: assumedClassesFor(ledger),
+    pendientes: { ...(ledger.pendientes || {}), fechasCalendario: undefined },
     paquete: { ...ledger.paquete },
     consumidas: { ...ledger.consumidas },
     noConsumen: { ...ledger.noConsumen },
@@ -105,4 +121,4 @@ function summarySnapshot(ledger, { semester = null } = {}) {
   };
 }
 
-module.exports = { validateSemesterEnd, suggestEndDate, summarySnapshot, isValidDate, MAX_NOTE };
+module.exports = { validateSemesterEnd, suggestEndDate, summarySnapshot, assumedClassesFor, isValidDate, MAX_NOTE };

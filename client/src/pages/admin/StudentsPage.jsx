@@ -46,11 +46,15 @@ const EFFECT = {
   CONSUME: { label: 'Consume', color: 'var(--green)' },
   DERECHO: { label: 'Derecho a reposición', color: 'var(--yellow)' },
   REPROGRAMADA: { label: 'Reprogramada', color: 'var(--blue)' },
+  CIERRE: { label: 'Dadas por vistas al cerrar el semestre', color: 'var(--blue)' },
   NO_CUENTA: { label: 'No cuenta', color: 'var(--gray-400)' },
 };
 function historyBadge(t) {
   if (t.studentStatus === 'REPROGRAMADA') {
     return <span className="badge badge-blue" title={t.reason || 'Festivo o receso'}>Festivo / receso</span>;
+  }
+  if (t.studentStatus === 'CIERRE') {
+    return <span className="badge badge-blue" title={t.reason || ''}>🏁 Cierre de semestre</span>;
   }
   if (t.studentStatus === 'CANCELADA') {
     return <span className="badge badge-gray">Cancelado{t.cancellationCategory === 'LLUVIA' ? ' por lluvia' : ''}</span>;
@@ -547,7 +551,7 @@ export default function StudentsPage() {
   async function onSemesterEndDone(res) {
     const id = semesterEndTarget.id;
     setSemesterEndTarget(null);
-    toast.success(`Fin de semestre registrado${res?.removedGroups?.length ? ` · salió de ${res.removedGroups.join(', ')}` : ''}`);
+    toast.success(`${res?.assumedClasses > 0 ? `Semestre cerrado · ${res.assumedClasses} clase${res.assumedClasses === 1 ? '' : 's'} dadas por vistas` : 'Fin de semestre registrado'}${res?.removedGroups?.length ? ` · salió de ${res.removedGroups.join(', ')}` : ''}`);
     await refreshStudentStatus(id);
     reloadLedgerCard(id);
   }
@@ -708,6 +712,11 @@ export default function StudentsPage() {
               {st.semesterEnd.confirmadoPor && <> Confirmado por {st.semesterEnd.confirmadoPor}.</>}
               {st.semesterEnd.nota && <> “{st.semesterEnd.nota}”</>}
             </div>
+            {st.semesterEnd.asumidas > 0 && (
+              <div className="text-xs mt-1" style={{ color: 'var(--blue)' }}>
+                Cierre anticipado: se dieron por vistas <strong>{st.semesterEnd.asumidas}</strong> clase{st.semesterEnd.asumidas === 1 ? '' : 's'} que le faltaban.
+              </div>
+            )}
             {isAdmin && (
               <button className="btn btn-outline mt-2" style={{ minHeight: 32, fontSize: '0.8rem' }} onClick={undoSemesterEnd}>
                 Deshacer (volver a sus grupos)
@@ -719,6 +728,18 @@ export default function StudentsPage() {
             <div className="text-sm">🎓 Completó su paquete de clases. Si ya se retira, registra su <strong>fecha de fin de semestre</strong>: sale de sus grupos y de las listas de asistencia y queda como registro histórico.</div>
             <button className="btn btn-primary mt-2" style={{ minHeight: 36 }} onClick={() => setSemesterEndTarget(detailTarget)}>
               🏁 Registrar fin de semestre
+            </button>
+          </div>
+        )}
+        {/* Cierre anticipado (nota 76): le faltan clases, pero se retira; las que
+            le faltan se dan por vistas y sale del conteo de reposiciones */}
+        {!st.semesterEnd && isAdmin && !['GRADUADO', 'INACTIVO', 'PRUEBA'].includes(st.studentStatus)
+          && ((st.classesAcquired || 0) + (st.previousClasses || 0)) > 0 && (
+          <div className="mb-3">
+            <button className="btn btn-outline" style={{ minHeight: 34, fontSize: '0.82rem', width: '100%' }}
+              onClick={() => setSemesterEndTarget(detailTarget)}
+              title="Saca al estudiante de sus grupos y da por vistas las clases que le faltan">
+              🏁 Cerrar semestre de este estudiante
             </button>
           </div>
         )}
@@ -934,8 +955,8 @@ export default function StudentsPage() {
             <div key={i} className="home-list-row">
               <span className="text-sm text-gray" style={{ width: 56 }}>{fmtDay(t.date)}</span>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="text-sm font-medium">{t.groupCode} <span className="text-xs text-gray">{t.kind === 'MAKEUP' ? 'Reposición' : t.kind === 'FESTIVAL' ? 'Festival' : 'Regular'}</span></div>
-                <div className="text-xs text-gray">{t.professor}</div>
+                <div className="text-sm font-medium">{t.groupCode} {t.effect !== 'CIERRE' && <span className="text-xs text-gray">{t.kind === 'MAKEUP' ? 'Reposición' : t.kind === 'FESTIVAL' ? 'Festival' : 'Regular'}</span>}</div>
+                {t.effect !== 'CIERRE' && <div className="text-xs text-gray">{t.professor}</div>}
                 {EFFECT[t.effect] && (
                   <div className="text-xs" style={{ color: EFFECT[t.effect].color }}>
                     {EFFECT[t.effect].label}{t.units > 1 ? ` (cuenta ${t.units})` : ''}

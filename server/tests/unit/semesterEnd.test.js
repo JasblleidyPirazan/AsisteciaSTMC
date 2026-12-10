@@ -3,7 +3,7 @@ import { createRequire } from 'module';
 
 const require = createRequire(import.meta.url);
 const { buildLedger, enrollmentSnapshot, enrollmentsForLedger } = require('../../src/services/studentLedger');
-const { validateSemesterEnd, suggestEndDate, summarySnapshot, isValidDate } = require('../../src/services/semesterEnd');
+const { validateSemesterEnd, suggestEndDate, summarySnapshot, assumedClassesFor, isValidDate } = require('../../src/services/semesterEnd');
 
 // Fin de semestre del estudiante (nota 73).
 
@@ -89,6 +89,67 @@ describe('ledger con matrícula cerrada por fin de semestre', () => {
   });
 });
 
+describe('ledger con cierre anticipado (nota 76): las clases que faltaban se dan por vistas', () => {
+  // Paquete de 10: lleva 6 (5 P + 1 SIN_ESTUDIANTES), una lluvia por reponer.
+  // Se cierra el 2026-09-15 con las 4 que le faltaban.
+  const over = { student: { ...base([]).student, classesAcquired: 10 } };
+  const open = buildLedger(base([enrollment], over));
+  const closedInput = (extra = {}) => base([{ ...enrollment, endedAt: '2026-09-15' }], {
+    ...over,
+    finSemestre: { endDate: '2026-09-15', groups: [{ code: 'G1' }], note: 'Se retira', assumedClasses: 4 },
+    ...extra,
+  });
+  const closed = buildLedger(closedInput());
+
+  it('antes del cierre le faltan 4 y tiene 1 por reponer', () => {
+    expect(open.pendientes.total).toBe(4);
+    expect(open.reposicion.pendientes).toBe(1);
+    expect(open.status).not.toBe('GRADUADO');
+  });
+
+  it('con el cierre: consume el paquete completo, queda graduado en la fecha del cierre', () => {
+    expect(closed.consumidas.cierre).toBe(4);
+    expect(closed.consumidas.cierreItem).toEqual({ date: '2026-09-15', units: 4 });
+    expect(closed.consumidas.total).toBe(10);
+    expect(closed.pendientes.total).toBe(0);
+    expect(closed.status).toBe('GRADUADO');
+    expect(closed.graduadoEl).toBe('2026-09-15');
+    expect(closed.semaforo).toBe('GRIS');
+    expect(closed.finSemestre.asumidas).toBe(4);
+  });
+
+  it('sale del conteo de reposiciones y de reprogramación', () => {
+    expect(closed.reposicion.derecho).toBe(1); // la lluvia sigue en el histórico
+    expect(closed.reposicion.pendientes).toBe(0);
+    expect(closed.reposicion.porAgendar).toBe(0);
+    expect(closed.calendario.recuperables).toBe(0);
+    expect(closed.pendientes.deficit).toBe(0);
+  });
+
+  it('un reporte tardío de una clase anterior no lo pasa del paquete', () => {
+    const extra = sess('2026-09-14');
+    const late = buildLedger(closedInput({
+      records: [...base([]).records, rec('PRESENTE', extra)],
+      sessions: [...held, ...later, extra],
+    }));
+    expect(late.consumidas.total).toBe(10);
+    expect(late.consumidas.cierre).toBe(3);
+    expect(late.consumidas.excedente).toBe(0);
+  });
+
+  it('si después le suben el paquete, el cierre no cubre las nuevas clases', () => {
+    const bigger = buildLedger(closedInput({ student: { ...over.student, classesAcquired: 12 } }));
+    expect(bigger.consumidas.cierre).toBe(4);
+    expect(bigger.pendientes.total).toBe(2);
+    expect(bigger.status).not.toBe('GRADUADO');
+  });
+
+  it('un fin de semestre normal (assumedClasses 0) no agrega nada', () => {
+    expect(open.consumidas.cierre).toBe(0);
+    expect(open.consumidas.cierreItem).toBeNull();
+  });
+});
+
 describe('enrollmentSnapshot / enrollmentsForLedger', () => {
   const dbEnrollment = {
     studentId: 'st1', groupId: 'g1', enrollmentType: 'PRIMARY', enrolledAt: new Date('2026-08-01T00:00:00Z'), weekdays: [],
@@ -149,12 +210,31 @@ describe('validateSemesterEnd', () => {
     expect(ok({ existing: { endDate: new Date('2026-08-25T00:00:00Z') } }).error).toContain('2026-08-25');
   });
 
-  it('solo a quien completó el paquete (409 con el motivo)', () => {
-    const r = ok({ ledger: { ...graduated, status: 'MATRICULADO', pendientes: { total: 3 } } });
-    expect(r.status).toBe(409);
-    expect(r.error).toContain('le faltan 3 clases');
+  it('inactivo, de prueba o sin paquete → 409', () => {
     expect(ok({ ledger: { ...graduated, status: 'INACTIVO' } }).error).toContain('inactivo');
     expect(ok({ ledger: { ...graduated, status: 'PRUEBA' } }).error).toContain('prueba');
+    expect(ok({ ledger: { ...graduated, status: 'PREINSCRITO', paquete: { total: 0 } } }).error).toContain('paquete');
+  });
+
+  it('cierre anticipado (nota 76): a quien le faltan clases se le permite con motivo obligatorio', () => {
+    const early = { ...graduated, status: 'MATRICULADO', graduadoEl: null, pendientes: { total: 3 } };
+    const sinNota = ok({ ledger: early });
+    expect(sinNota.status).toBe(400);
+    expect(sinNota.error).toContain('Le faltan 3 clases');
+    expect(ok({ ledger: early, note: '   ' }).status).toBe(400);
+    expect(ok({ ledger: early, note: 'Se retira por viaje' })).toBeNull();
+    // La vista previa no exige la nota (aún no se ha escrito)
+    expect(ok({ ledger: early, requireNote: false })).toBeNull();
+    // Sin graduadoEl, la fecha solo se limita por la última clase y la ventana
+    expect(ok({ ledger: early, note: 'x', endDate: '2026-08-02' })).toBeNull();
+    expect(ok({ ledger: early, note: 'x', lastClassDate: '2026-09-01', endDate: '2026-08-30' }).status).toBe(400);
+  });
+
+  it('assumedClassesFor / suggestEndDate en el cierre anticipado', () => {
+    const early = { status: 'INSCRITO', graduadoEl: null, pendientes: { total: 2.5 } };
+    expect(assumedClassesFor(early)).toBe(2.5);
+    expect(assumedClassesFor(graduated)).toBe(0);
+    expect(suggestEndDate({ ledger: early, lastClassDate: '2026-09-01', today: '2026-09-15' })).toBe('2026-09-15');
   });
 
   it('fecha inválida, futura, fuera de la ventana o antes de completar → 400', () => {

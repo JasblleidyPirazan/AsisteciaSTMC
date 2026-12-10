@@ -663,7 +663,7 @@ const TABLES = [
     table: 'student_semester_ends',
     delegate: 'studentSemesterEnd',
     group: 'People',
-    description: 'Semester end of a student: an admin confirms that a student who already consumed the whole class package (GRADUADO) is leaving. The student is removed from every group (and therefore from the attendance rosters) and this row stays as the historical record of the semester. One per student and semester. The ledger keeps counting the closed enrollments (from the snapshot) up to end_date, so the package figures do not change.',
+    description: 'Semester end of a student: an admin confirms that a student who already consumed the whole class package (GRADUADO) is leaving — or closes it early, counting the remaining classes as given (assumed_classes). The student is removed from every group (and therefore from the attendance rosters) and this row stays as the historical record of the semester. One per student and semester. The ledger keeps counting the closed enrollments (from the snapshot) up to end_date, so the package figures do not change.',
     columns: [
       pk(),
       col('student_id', 'studentId', 'text', false, 'Student.', { key: 'FK → students.id (cascade)' }),
@@ -671,7 +671,8 @@ const TABLES = [
       col('end_date', 'endDate', 'date', false, 'Semester end date of the student, chosen by the admin (not before the class that completed the package nor the last recorded class; not in the future).'),
       col('groups', 'groups', 'jsonb', false, 'Snapshot of the enrollments removed: [{groupId, code, enrollmentType, enrolledAt, weekdays, group: {schedule days, createdAt, ballLevel, professor}}]. Feeds the ledger and the undo.'),
       col('summary', 'summary', 'jsonb', true, 'Snapshot of the ledger figures on the confirmation day (package, consumed, attendance, make-ups).'),
-      col('note', 'note', 'text', true, 'Optional remark of the admin (max 500).'),
+      col('note', 'note', 'text', true, 'Remark of the admin (max 500). Required for an early close (assumed_classes > 0).'),
+      col('assumed_classes', 'assumedClasses', 'numeric(5,1)', false, 'Early close (note 76): classes the student still had to take when the admin closed the semester; the ledger counts them as given on end_date (capped so consumed never exceeds the package). 0 for a regular semester end of a GRADUADO student.'),
       col('confirmed_by_id', 'confirmedById', 'text', true, 'User who confirmed.'),
       col('confirmed_by_name', 'confirmedByName', 'text', true, 'Who confirmed, as text (audit).'),
       createdAt('created_at', 'createdAt', 'When it was confirmed.'),

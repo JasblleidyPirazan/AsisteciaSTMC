@@ -585,6 +585,9 @@ model StudentSemesterEnd {
   groups          Json
   summary         Json?
   note            String?
+  // Cierre anticipado (nota 76): clases que se dan por vistas al cerrar el
+  // semestre de un estudiante que aún no completaba su paquete. 0 = graduado normal.
+  assumedClasses  Decimal  @default(0) @map("assumed_classes") @db.Decimal(5, 1)
   confirmedById   String?  @map("confirmed_by_id")
   confirmedByName String?  @map("confirmed_by_name")
   createdAt       DateTime @default(now()) @map("created_at")

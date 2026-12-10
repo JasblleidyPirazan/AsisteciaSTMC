@@ -107,11 +107,18 @@ describe('GET /students/:id/semester-end — vista previa', () => {
     });
   });
 
-  it('no graduado: no elegible, con el motivo', async () => {
+  it('le faltan clases: elegible como cierre anticipado (nota 76), sugiere hoy y dice cuántas se dan por vistas', async () => {
     setup({ acquired: 10 });
     const res = await call('get', '/st1/semester-end', 'ADMIN');
+    expect(res.body.data).toMatchObject({ eligible: true, assumedClasses: 6, suggestedDate: '2026-09-15', graduadoEl: null });
+  });
+
+  it('de prueba: no elegible, con el motivo', async () => {
+    setup();
+    student.isTrial = true;
+    const res = await call('get', '/st1/semester-end', 'ADMIN');
     expect(res.body.data.eligible).toBe(false);
-    expect(res.body.data.reason).toContain('le faltan 6 clases');
+    expect(res.body.data.reason).toContain('prueba');
   });
 
   it('Coordinador, Recepción y Profesor no pueden (403)', async () => {
@@ -151,11 +158,40 @@ describe('POST /students/:id/semester-end — confirmar', () => {
     expect(tx.classSession.delete).toHaveBeenCalledWith({ where: { id: 'm1' } });
   });
 
-  it('rechaza a quien no ha completado su paquete (409) sin tocar nada', async () => {
+  it('cierre anticipado sin motivo: 400 sin tocar nada', async () => {
     setup({ acquired: 10 });
-    const res = await call('post', '/st1/semester-end', 'ADMIN', { endDate: '2026-08-14' });
-    expect(res.status).toBe(409);
+    const res = await call('post', '/st1/semester-end', 'ADMIN', { endDate: '2026-09-15' });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toContain('motivo');
     expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('cierre anticipado con motivo: guarda las clases dadas por vistas y quita las matrículas', async () => {
+    setup({ acquired: 10 });
+    const res = await call('post', '/st1/semester-end', 'ADMIN', { endDate: '2026-09-15', note: 'Se retira por viaje' });
+    expect(res.status).toBe(201);
+    expect(res.body.data.assumedClasses).toBe(6);
+    expect(res.body.data.semesterEnd.assumedClasses).toBe(6);
+    const data = tx.studentSemesterEnd.create.mock.calls[0][0].data;
+    expect(data).toMatchObject({ assumedClasses: 6, note: 'Se retira por viaje' });
+    expect(data.summary).toMatchObject({ asumidas: 6, pendientes: { total: 6 } });
+    expect(tx.studentEnrollment.deleteMany).toHaveBeenCalled();
+    expect(tx.studentGroupHistory.createMany.mock.calls[0][0].data[0].reason).toContain('6 clase(s) dadas por vistas');
+  });
+
+  it('después del cierre anticipado el ledger lo da por graduado y sin reposiciones', async () => {
+    const existing = {
+      id: 'end1', studentId: 'st1', semesterId: 'sem1', endDate: d('2026-09-15'), assumedClasses: 6, note: 'Se retira',
+      groups: [{ groupId: 'g1', code: 'G1', enrollmentType: 'PRIMARY', enrolledAt: '2026-08-01', weekdays: null, group: { ...G1, createdAt: '2026-07-01', professor: 'Profe' } }],
+    };
+    setup({ acquired: 10, existing });
+    student.enrollments = [];
+    const res = await call('get', '/st1/makeup-debt', 'ADMIN');
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({
+      status: 'GRADUADO', consumidas: { total: 10, cierre: 6 }, pendientes: { total: 0 }, reposicion: { pendientes: 0 },
+      finSemestre: { fecha: '2026-09-15', asumidas: 6 },
+    });
   });
 
   it('rechaza fechas antes de completar o futuras (400)', async () => {

@@ -98,6 +98,17 @@ function classRows({ ledger, records = [] }) {
       tone: 'bad',
     });
   }
+  // Cierre anticipado del semestre (nota 76): lo que le faltaba se da por visto
+  const cierre = ledger.consumidas?.cierreItem;
+  if (cierre) {
+    rows.push({
+      date: cierre.date,
+      label: 'Cierre de semestre',
+      mark: `${plural(cierre.units, 'clase dada', 'clases dadas')} por vistas`,
+      effect: 'Completa el paquete',
+      tone: 'muted',
+    });
+  }
   for (const it of ledger.calendario?.items || []) {
     rows.push({
       date: it.date,

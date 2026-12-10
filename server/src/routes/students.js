@@ -7,7 +7,7 @@ const { notSuspended } = require('../lib/filters');
 const { importFromBuffer } = require('../services/enrollmentImport');
 const { attachStudentStatus, attachStudentStatusOne, stripTuition, TUITION_ROLES } = require('../services/studentStatus');
 const { loadLedgers, ledgerBrief, enrollmentSnapshot } = require('../services/studentLedger');
-const { validateSemesterEnd, suggestEndDate, summarySnapshot } = require('../services/semesterEnd');
+const { validateSemesterEnd, suggestEndDate, summarySnapshot, assumedClassesFor } = require('../services/semesterEnd');
 const { dbDateStr, bogotaDateStr } = require('../lib/dates');
 const { consumedUnits, roundUnits } = require('../services/attendanceStats');
 const { normalizeWeekdays } = require('../lib/weekdays');
@@ -726,6 +726,7 @@ function formatSemesterEnd(e) {
     })),
     summary: e.summary || null,
     note: e.note || null,
+    assumedClasses: Number(e.assumedClasses) || 0,
     confirmedByName: e.confirmedByName || null,
     createdAt: e.createdAt,
   };
@@ -789,7 +790,7 @@ router.get('/:id/semester-end', requireRole('ADMIN'), async (req, res, next) => 
     const { student, loaded, ledger, today, existing = null, lastClassDate = null, reservations = [] } = ctx;
     const suggestedDate = ledger ? suggestEndDate({ ledger, lastClassDate, today }) : null;
     const problem = validateSemesterEnd({
-      ledger, existing, endDate: suggestedDate, lastClassDate, window: loaded?.window, today,
+      ledger, existing, endDate: suggestedDate, lastClassDate, window: loaded?.window, today, requireNote: false,
     });
     res.json({
       success: true,
@@ -801,6 +802,8 @@ router.get('/:id/semester-end', requireRole('ADMIN'), async (req, res, next) => 
         suggestedDate,
         minDate: [ledger?.graduadoEl, lastClassDate].filter(Boolean).sort().pop() || loaded?.window?.from || null,
         graduadoEl: ledger?.graduadoEl || null,
+        // Cierre anticipado (nota 76): clases que se darían por vistas (0 = graduado)
+        assumedClasses: assumedClassesFor(ledger),
         lastClassDate,
         groups: groupsOf(student),
         // Las que quedarían después de la fecha sugerida (se quitan al confirmar)
@@ -828,7 +831,8 @@ router.post('/:id/semester-end', requireRole('ADMIN'), async (req, res, next) =>
     // Las reservas posteriores a la fecha de fin ya no se van a ver: se liberan
     const dropped = reservations.filter((r) => r.date > endDate);
     const groups = groupsOf(student);
-    const reason = `Fin de semestre (${endDate})${note ? ` · ${note}` : ''}`;
+    const assumed = assumedClassesFor(ledger);
+    const reason = `${assumed > 0 ? `Cierre de semestre anticipado: ${assumed} clase(s) dadas por vistas` : 'Fin de semestre'} (${endDate})${note ? ` · ${note}` : ''}`;
 
     const created = await prisma.$transaction(async (tx) => {
       const row = await tx.studentSemesterEnd.create({
@@ -839,6 +843,7 @@ router.post('/:id/semester-end', requireRole('ADMIN'), async (req, res, next) =>
           groups: enrollmentSnapshot(student.enrollments),
           summary: summarySnapshot(ledger, { semester: loaded.semester }),
           note,
+          assumedClasses: assumedClassesFor(ledger),
           confirmedById: req.user.id,
           confirmedByName: req.user.name || req.user.email || null,
         },
@@ -867,6 +872,7 @@ router.post('/:id/semester-end', requireRole('ADMIN'), async (req, res, next) =>
         semesterEnd: formatSemesterEnd(created),
         removedGroups: groups.map((g) => g.code).filter(Boolean),
         removedReservations: dropped.length,
+        assumedClasses: assumed,
       },
     });
   } catch (err) {
@@ -1056,6 +1062,15 @@ router.get('/:id/report', requireRole('ADMIN', 'SUPERADMIN', 'PHYSICAL_TRAINER',
         date: new Date(`${it.date}T00:00:00.000Z`), groupCode: it.groupCode || '—', professor: '—',
         kind: 'REGULAR', cancellationCategory: null, studentStatus: 'REPROGRAMADA',
         attendanceType: null, effect: 'REPROGRAMADA', units: 0, reason: it.reason || null,
+      });
+    }
+    // Cierre anticipado del semestre (nota 76): las clases que le faltaban se dan por vistas
+    const cierre = ledger?.consumidas?.cierreItem;
+    if (cierre) {
+      timeline.push({
+        date: new Date(`${cierre.date}T00:00:00.000Z`), groupCode: 'Cierre de semestre', professor: '—',
+        kind: 'REGULAR', cancellationCategory: null, studentStatus: 'CIERRE',
+        attendanceType: null, effect: 'CIERRE', units: cierre.units, reason: ledger.finSemestre?.nota || null,
       });
     }
     // Acumulado de clases vistas, de la más antigua a la más reciente

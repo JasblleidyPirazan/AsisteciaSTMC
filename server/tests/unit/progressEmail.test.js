@@ -72,6 +72,15 @@ describe('classRows — canceladas sin estudiantes (D2)', () => {
   });
 });
 
+describe('classRows — cierre anticipado del semestre (nota 76)', () => {
+  it('muestra una fila con las clases dadas por vistas', () => {
+    const rows = classRows({ ledger: ledger({ consumidas: { total: 40, cierreItem: { date: '2026-11-20', units: 6 } } }), records });
+    expect(rows.find((r) => r.date === '2026-11-20')).toMatchObject({
+      label: 'Cierre de semestre', mark: '6 clases dadas por vistas', effect: 'Completa el paquete',
+    });
+  });
+});
+
 describe('buildProgressEmail', () => {
   const base = {
     student: { name: 'Ana María Pérez', guardianName: 'Laura <Pérez>' },

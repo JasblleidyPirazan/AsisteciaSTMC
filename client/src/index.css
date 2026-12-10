@@ -238,6 +238,7 @@ p { line-height: 1.5; }
 .alert-error { background: var(--red-light); color: var(--red); }
 .alert-success { background: var(--green-light); color: var(--green); }
 .alert-info { background: var(--blue-light); color: var(--blue); }
+.alert-warning { background: var(--yellow-light); color: var(--yellow); }
 .alert-offline {
   background: var(--yellow-light);
   color: var(--yellow);
