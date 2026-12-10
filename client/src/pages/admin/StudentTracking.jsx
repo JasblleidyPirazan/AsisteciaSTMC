@@ -449,11 +449,12 @@ function StudentDetailModal({ detail, rangeLabel, printing, onPrint, onClose }) 
 const FICHAS_BATCH = 100;
 
 // En celulares y tabletas (Safari de iPhone/iPad, Chrome de Android) imprimir
-// un iframe oculto imprime la PÁGINA COMPLETA que lo contiene —la lista con las
-// tarjetas de todos los estudiantes—, no la ficha pedida. Ahí la ficha se abre
-// en una pestaña propia (es la página principal de esa pestaña, así que se
-// imprime solo ella), con un botón "Imprimir / Guardar PDF" por si el
-// navegador no abre el diálogo solo. En el computador se mantiene el iframe.
+// un iframe oculto —o una pestaña abierta desde la app— termina imprimiendo la
+// PÁGINA COMPLETA de la app: la lista con las tarjetas de todos los estudiantes.
+// Ahí la ficha se muestra encima de la página (capa a pantalla completa) y, al
+// imprimir, una regla @media print oculta todo lo demás: lo único que queda en
+// la página es la ficha. El botón "Imprimir / Guardar PDF" lo toca la persona,
+// así el celular no lo bloquea. En el computador se mantiene el iframe.
 function isTouchDevice() {
   if (typeof window === 'undefined') return false;
   const ua = navigator.userAgent || '';
@@ -463,18 +464,55 @@ function isTouchDevice() {
   return window.matchMedia?.('(pointer: coarse)').matches || false;
 }
 
-const PRINT_BAR = `<style>
-  .stmc-print-bar { position: sticky; top: 0; z-index: 10; display: flex; gap: 8px; justify-content: center;
-    padding: 10px; background: #141E45; }
-  .stmc-print-bar button { font: 600 15px Arial, sans-serif; padding: 10px 16px; border: 0; border-radius: 8px;
-    background: #3F52A8; color: #fff; }
-  .stmc-print-bar button.sec { background: #fff; color: #141E45; }
-  @media print { .stmc-print-bar { display: none !important; } }
-</style>
-<div class="stmc-print-bar">
-  <button type="button" onclick="window.print()">🖨️ Imprimir / Guardar PDF</button>
-  <button type="button" class="sec" onclick="window.close()">Cerrar</button>
-</div>`;
+const OVERLAY_ID = 'stmc-print-root';
+const OVERLAY_CSS = `
+#${OVERLAY_ID} { position: fixed; inset: 0; z-index: 99999; overflow: auto; -webkit-overflow-scrolling: touch;
+  background: #fff; color: #141E45; font-family: Arial, Helvetica, sans-serif; }
+#${OVERLAY_ID} .stmc-print-bar { position: sticky; top: 0; z-index: 2; display: flex; gap: 8px; justify-content: center;
+  padding: 10px; background: #141E45; }
+#${OVERLAY_ID} .stmc-print-bar button { font: 600 15px Arial, sans-serif; padding: 10px 16px; border: 0; border-radius: 8px;
+  background: #3F52A8; color: #fff; }
+#${OVERLAY_ID} .stmc-print-bar button.sec { background: #fff; color: #141E45; }
+#${OVERLAY_ID} .stmc-print-body { padding: 12px; }
+#${OVERLAY_ID} section:last-child { page-break-after: auto !important; }
+#${OVERLAY_ID} thead { display: table-header-group; }
+@media print {
+  @page { size: A4; margin: 14mm; }
+  html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
+  body > *:not(#${OVERLAY_ID}) { display: none !important; }
+  #${OVERLAY_ID} { position: static; inset: auto; overflow: visible; z-index: auto;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #${OVERLAY_ID} .stmc-print-bar { display: none !important; }
+  #${OVERLAY_ID} .stmc-print-body { padding: 0; }
+}`;
+
+function showFichasOverlay(html) {
+  document.getElementById(OVERLAY_ID)?.remove();
+  const body = (html.split('<body>')[1] || html).split('</body>')[0];
+
+  const root = document.createElement('div');
+  root.id = OVERLAY_ID;
+  const style = document.createElement('style');
+  style.textContent = OVERLAY_CSS;
+  const bar = document.createElement('div');
+  bar.className = 'stmc-print-bar';
+  const printBtn = document.createElement('button');
+  printBtn.type = 'button';
+  printBtn.textContent = '🖨️ Imprimir / Guardar PDF';
+  printBtn.onclick = () => window.print();
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'sec';
+  closeBtn.textContent = 'Cerrar';
+  closeBtn.onclick = () => root.remove();
+  bar.append(printBtn, closeBtn);
+  const content = document.createElement('div');
+  content.className = 'stmc-print-body';
+  // HTML armado por nuestro propio servidor (services/progressEmail.js, todo escapado)
+  content.innerHTML = body;
+  root.append(style, bar, content);
+  document.body.appendChild(root);
+}
 
 async function loadFichasHtml(ids) {
   let html = '';
@@ -492,30 +530,8 @@ export async function printFichas(list) {
   const ids = list.map((r) => r.id);
 
   if (isTouchDevice()) {
-    // La pestaña se abre YA (en el mismo toque), antes de pedir las fichas:
-    // si se abriera después de esperar al servidor, el celular la bloquearía.
-    const win = window.open('', '_blank');
-    if (win) {
-      win.document.write('<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">'
-        + '<p style="font:16px Arial,sans-serif;padding:24px;color:#141E45">Preparando ficha…</p>');
-      let html;
-      try {
-        html = await loadFichasHtml(ids);
-      } catch (err) {
-        win.close();
-        throw err;
-      }
-      const withBar = html
-        .replace('<head>', '<head><meta name="viewport" content="width=device-width, initial-scale=1">')
-        .replace('<body>', `<body>${PRINT_BAR}`);
-      win.document.open();
-      win.document.write(withBar);
-      win.document.close();
-      win.focus();
-      setTimeout(() => { try { win.print(); } catch { /* queda el botón Imprimir */ } }, 500);
-      return;
-    }
-    // Ventana bloqueada: se intenta con el iframe de siempre.
+    showFichasOverlay(await loadFichasHtml(ids));
+    return;
   }
 
   const html = await loadFichasHtml(ids);
