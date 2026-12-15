@@ -457,8 +457,9 @@ router.get('/class-log', requireRole('ADMIN', 'SUPERADMIN', 'PHYSICAL_TRAINER', 
       professorId = own.id;
     }
 
-    // Clases dictadas y también las canceladas (columna "Cancelada" con su motivo)
-    const where = { status: { in: ['REALIZADA', 'CANCELADA_MITAD', 'CANCELADA'] } };
+    // Clases dictadas y también las canceladas (columna "Cancelada" con su motivo).
+    // Sin las reposiciones en otros programas (nota 77): no las dictó la Escuela.
+    const where = { status: { in: ['REALIZADA', 'CANCELADA_MITAD', 'CANCELADA'] }, externalProgram: false };
     if (professorId) {
       where.OR = [
         { group: { professorId } },
@@ -648,7 +649,7 @@ router.get('/dashboard', async (req, res, next) => {
         prisma.student.count({ where: { active: true } }),
         prisma.group.count({ where: { active: true } }),
         prisma.classSession.count({
-          where: { date: { gte: startOfMonth }, status: { in: ['REALIZADA', 'CANCELADA_MITAD'] } },
+          where: { date: { gte: startOfMonth }, status: { in: ['REALIZADA', 'CANCELADA_MITAD'] }, externalProgram: false },
         }),
         prisma.classSession.count({
           where: { date: { gte: startOfMonth }, status: 'CANCELADA' },
@@ -1067,7 +1068,7 @@ router.get('/home', requireRole('ADMIN', 'SUPERADMIN', 'PHYSICAL_TRAINER'), asyn
     }));
 
     const [weekDone, weekGroups] = await Promise.all([
-      prisma.classSession.count({ where: { status: { in: ['REALIZADA', 'CANCELADA_MITAD'] }, date: { gte: monday, lte: weekEnd } } }),
+      prisma.classSession.count({ where: { status: { in: ['REALIZADA', 'CANCELADA_MITAD'] }, externalProgram: false, date: { gte: monday, lte: weekEnd } } }),
       prisma.group.findMany({ where: { active: true }, select: { lunes: true, martes: true, miercoles: true, jueves: true, viernes: true, sabado: true, domingo: true } }),
     ]);
     const weekTotal = weekGroups.reduce((sum, g) =>

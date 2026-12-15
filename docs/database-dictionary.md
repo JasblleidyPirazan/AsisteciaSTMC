@@ -2,7 +2,7 @@
 
 > **Generated file — do not edit by hand.** It is produced from `server/src/services/dataDictionary.js` by `cd server && npm run docs:dictionary`. The same module feeds the *Data Dictionary* sheet of the full database export, so the document and the exported workbook always describe the same schema. A unit test (`tests/unit/dataDictionary.test.js`) fails if `schema.prisma` gains, renames or drops anything that is not documented here.
 
-**Engine:** PostgreSQL (Prisma ORM v5, versioned migrations) · **Tables:** 31 · **Enums:** 16 · **Columns:** 293
+**Engine:** PostgreSQL (Prisma ORM v5, versioned migrations) · **Tables:** 31 · **Enums:** 16 · **Columns:** 295
 
 ## Conventions
 
@@ -447,7 +447,7 @@ Key/value configuration. Holds the pay brackets (rate_2_students … rate_5plus_
 
 ### `class_sessions`
 
-*Prisma model:* `ClassSession` · *area:* Classes · *columns:* 28
+*Prisma model:* `ClassSession` · *area:* Classes · *columns:* 30
 
 A class on a given date. Three kinds share this table: REGULAR (a group class), MAKEUP (group make-up, no group_id, participants in makeup_participants) and FESTIVAL (several professors, flat rate each). The unique constraint (group_id, date) prevents duplicated sessions for a group on the same day. A regular session only becomes REALIZADA when the professor and the coordinator reports match.
 
@@ -480,6 +480,8 @@ A class on a given date. Three kinds share this table: REGULAR (a group class), 
 | `consolidation_diff` | jsonb | yes |  | Detail of the disagreement per student when the status is MISMATCH. |
 | `consolidated_at` | timestamp | yes |  | When both reports matched. |
 | `booking_slot` | text | yes |  | Public make-up booking slot ("VIE-1715", "SAB-1330"…). Only set on make-ups created by a guardian booking; unique per date. |
+| `external_program` | boolean | no |  | Make-up taken in another Club program (no professor, no pay): recorded already held with its students present. Default false. |
+| `start_time` | text | yes |  | Time of an external-program make-up ("HH:MM"). Null for every other session. |
 | `created_at` | timestamp | no |  | Row creation timestamp. |
 
 **PK:** (id) · **Unique:** (group_id, date) · **Unique:** (date, booking_slot)

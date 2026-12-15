@@ -490,6 +490,8 @@ const TABLES = [
       col('consolidation_diff', 'consolidationDiff', 'jsonb', true, 'Detail of the disagreement per student when the status is MISMATCH.'),
       col('consolidated_at', 'consolidatedAt', 'timestamp', true, 'When both reports matched.'),
       col('booking_slot', 'bookingSlot', 'text', true, 'Public make-up booking slot ("VIE-1715", "SAB-1330"…). Only set on make-ups created by a guardian booking; unique per date.'),
+      col('external_program', 'externalProgram', 'boolean', false, 'Make-up taken in another Club program (no professor, no pay): recorded already held with its students present. Default false.'),
+      col('start_time', 'startTime', 'text', true, 'Time of an external-program make-up ("HH:MM"). Null for every other session.'),
       createdAt(),
     ],
     keys: { primary: ['id'], unique: [['group_id', 'date'], ['date', 'booking_slot']] },

@@ -250,6 +250,10 @@ model ClassSession {
   // Turno de agendamiento público de reposiciones ("VIE-1715"…). Solo lo
   // tienen las reposiciones creadas por la reserva de un acudiente.
   bookingSlot              String?               @map("booking_slot")
+  // Reposición tomada en otro programa del Club (nota 77): sin profesor ni pago,
+  // se registra ya realizada con sus estudiantes presentes. startTime = hora ("HH:MM").
+  externalProgram          Boolean               @default(false) @map("external_program")
+  startTime                String?               @map("start_time")
   createdAt                DateTime              @default(now()) @map("created_at")
 
   group               Group?              @relation(fields: [groupId], references: [id])

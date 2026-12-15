@@ -8,6 +8,8 @@ const { isSessionPeriodLocked } = require('../lib/payrollLock');
 
 const router = express.Router();
 
+const EXTERNAL_MSG = 'Es una reposición en otro programa: se gestiona en "Reposiciones en otros programas".';
+
 const VALID_STATUSES = ['PRESENTE', 'AUSENTE', 'JUSTIFICADA', 'NO_APLICA'];
 const LOCKED_MSG = 'La quincena de esta reposición está cerrada. Reábrela en Liquidación para poder editar.';
 
@@ -66,7 +68,9 @@ async function decorateParticipants(session) {
 router.get('/', requireRole('ADMIN', 'PHYSICAL_TRAINER', 'TEACHER', 'ASSISTANT'), async (req, res, next) => {
   try {
     const { date, status, from, to } = req.query;
-    const where = { kind: 'MAKEUP' };
+    // Las reposiciones en otros programas (nota 77) no tienen profesor ni se
+    // reportan: viven en /api/external-makeups y no salen en estos listados.
+    const where = { kind: 'MAKEUP', externalProgram: false };
     if (date) where.date = new Date(date);
     if (status) where.status = status;
     if (from || to) {
@@ -120,6 +124,7 @@ router.get('/:id', requireRole('ADMIN', 'PHYSICAL_TRAINER', 'TEACHER'), async (r
     if (!session || session.kind !== 'MAKEUP') {
       return res.status(404).json({ success: false, error: 'Reposición no encontrada' });
     }
+    if (session.externalProgram) return res.status(409).json({ success: false, error: EXTERNAL_MSG });
     res.json({ success: true, data: await decorateParticipants(session) });
   } catch (err) {
     next(err);
@@ -186,6 +191,7 @@ router.put('/:id', requireRole('ADMIN', 'PHYSICAL_TRAINER'), async (req, res, ne
     if (!existing || existing.kind !== 'MAKEUP') {
       return res.status(404).json({ success: false, error: 'Reposición no encontrada' });
     }
+    if (existing.externalProgram) return res.status(409).json({ success: false, error: EXTERNAL_MSG });
     if (await isSessionPeriodLocked(existing.date)) {
       return res.status(409).json({ success: false, error: LOCKED_MSG });
     }
@@ -257,6 +263,7 @@ router.delete('/:id', requireRole('ADMIN', 'PHYSICAL_TRAINER'), async (req, res,
     if (!existing || existing.kind !== 'MAKEUP') {
       return res.status(404).json({ success: false, error: 'Reposición no encontrada' });
     }
+    if (existing.externalProgram) return res.status(409).json({ success: false, error: EXTERNAL_MSG });
     if (await isSessionPeriodLocked(existing.date)) {
       return res.status(409).json({ success: false, error: LOCKED_MSG });
     }
@@ -289,6 +296,7 @@ router.post('/:id/finalize', async (req, res, next) => {
     if (!session || session.kind !== 'MAKEUP') {
       return res.status(404).json({ success: false, error: 'Reposición no encontrada' });
     }
+    if (session.externalProgram) return res.status(409).json({ success: false, error: EXTERNAL_MSG });
     if (!canReport(req.user, session, await professorIdOf(req.user))) {
       return res.status(403).json({ success: false, error: 'No tienes permiso para reportar esta reposición' });
     }
@@ -399,6 +407,7 @@ router.post('/:id/cancel', async (req, res, next) => {
     if (!session || session.kind !== 'MAKEUP') {
       return res.status(404).json({ success: false, error: 'Reposición no encontrada' });
     }
+    if (session.externalProgram) return res.status(409).json({ success: false, error: EXTERNAL_MSG });
     if (!canReport(req.user, session, await professorIdOf(req.user))) {
       return res.status(403).json({ success: false, error: 'No tienes permiso para cancelar esta reposición' });
     }

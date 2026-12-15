@@ -412,7 +412,7 @@ async function importAttendance(buffer, { dryRun = true, user }) {
     if (cls.isMakeup && cls.date && errors.length === 0) {
       const ids = resolved.map((r) => r.studentId);
       const makeups = await prisma.classSession.findMany({
-        where: { kind: 'MAKEUP', date: new Date(cls.date) },
+        where: { kind: 'MAKEUP', externalProgram: false, date: new Date(cls.date) },
         select: sessionSelect,
       });
       // La reposición de esa fecha: la que incluye a todos los estudiantes del archivo o,

@@ -23,6 +23,7 @@ import AccountingPage from './pages/admin/AccountingPage';
 import StrategyPage from './pages/admin/StrategyPage';
 import ConfigPage from './pages/admin/ConfigPage';
 import MakeupsPage from './pages/admin/MakeupsPage';
+import ExternalMakeupsPage from './pages/admin/ExternalMakeupsPage';
 import UsersPage from './pages/admin/UsersPage';
 import ValidationPage from './pages/admin/ValidationPage';
 import ConflictsPage from './pages/admin/ConflictsPage';
@@ -176,6 +177,11 @@ function AppRoutes() {
       <Route path="/admin/makeups" element={
         <RequireAuth roles={['ADMIN', 'PHYSICAL_TRAINER']}>
           <Shell><MakeupsPage /></Shell>
+        </RequireAuth>
+      } />
+      <Route path="/admin/external-makeups" element={
+        <RequireAuth roles={['ADMIN', 'PHYSICAL_TRAINER']}>
+          <Shell><ExternalMakeupsPage /></Shell>
         </RequireAuth>
       } />
       <Route path="/admin/makeup-booking" element={

@@ -144,7 +144,8 @@ router.get('/calendar', requireRole('ADMIN'), async (req, res, next) => {
     }
 
     const sessions = await prisma.classSession.findMany({
-      where: { date: { gte: new Date(from), lte: new Date(to) }, status: { not: 'PROGRAMADA' } },
+      // Las reposiciones en otros programas (nota 77) no tienen profesor ni costo.
+      where: { date: { gte: new Date(from), lte: new Date(to) }, status: { not: 'PROGRAMADA' }, externalProgram: false },
       include: {
         group: { select: { id: true, code: true, ballLevel: true, subLevel: true, startTime: true, endTime: true, professor: { select: { name: true } } } },
         substituteProfessor: { select: { name: true } },
