@@ -30,6 +30,7 @@ function addDays(date, n) {
   return d.toISOString().slice(0, 10);
 }
 const maxDate = (...list) => list.filter(Boolean).reduce((a, b) => (a > b ? a : b));
+const minDate = (...list) => list.filter(Boolean).reduce((a, b) => (a < b ? a : b));
 
 // units(session): las unidades de una sesión; 1 si no hay dato válido
 function units(session) {
@@ -65,6 +66,10 @@ function buildLedger(input) {
   const student = input.student;
   const today = ds(input.today);
   const semesterEnd = ds(input.semesterEnd);
+  // Último día en que se esperan clases regulares: hoy, o el cierre del semestre
+  // si ya pasó. Después de la fecha final no hay clases programadas: no hay
+  // clases "sin reporte" ni festivos por reprogramar.
+  const lastExpected = semesterEnd && semesterEnd < today ? semesterEnd : today;
   const window = { from: ds(input.window?.from) || FAR_PAST, to: ds(input.window?.to) };
   const classesStart = ds(student.classesStartDate);
   const suspFrom = ds(student.suspendedFrom);
@@ -254,7 +259,7 @@ function buildLedger(input) {
   // ── calendario (reprogramación: festivos y recesos no se reponen) ──
   const festivoItems = [];
   for (const [date, reason] of exclusions) {
-    if (date > today) continue;
+    if (date > lastExpected) continue;
     for (const enr of enrollments) {
       if (isMine(enr, date, { ignoreExclusions: true }) && !heldOn(enr.groupId, date)) {
         festivoItems.push({ date, groupCode: enr.group?.code ?? null, reason });
@@ -327,7 +332,7 @@ function buildLedger(input) {
   const activeEnrollments = enrollments.filter((e) => e.group?.active);
   const oferta = {
     // clases que le tocaron desde su inicio hasta ayer (o hasta hoy si hoy ya tiene registro)
-    pasadas: mineDates(window.from, addDays(from, -1)).length,
+    pasadas: mineDates(window.from, minDate(addDays(from, -1), lastExpected)).length,
     restantes: restantesEnSemestre,
     // clases por semana entre todos sus grupos (días que toma)
     diasPorSemana: activeEnrollments.reduce((acc, e) => acc
@@ -340,7 +345,7 @@ function buildLedger(input) {
   // ── sinConsolidar ──
   const sinCerrarItems = [];
   for (const enr of enrollments) {
-    for (let d = maxDate(enr.floor, window.from); d <= today; d = addDays(d, 1)) {
+    for (let d = maxDate(enr.floor, window.from); d <= lastExpected; d = addDays(d, 1)) {
       if (isMine(enr, d) && !heldOn(enr.groupId, d)) {
         sinCerrarItems.push({ date: d, groupId: enr.groupId, groupCode: enr.group?.code ?? null });
       }

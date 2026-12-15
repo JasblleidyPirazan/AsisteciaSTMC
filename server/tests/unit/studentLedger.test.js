@@ -570,3 +570,25 @@ describe('buildLedger — reprogramaciones agendadas (festivos y recesos)', () =
     expect(l2.reposicion.porAgendar).toBe(0);
   });
 });
+
+describe('buildLedger — después de la fecha final del semestre', () => {
+  // Semestre cierra el 2026-11-30; hoy 2026-12-15. Todas las clases cerradas hasta el cierre.
+  const sessions = classDates('2026-08-03', '2026-11-30').map((d) => sess(`s${d}`, d));
+  const l = buildLedger(base({ sessions, today: '2026-12-15', exclusions: ['2026-10-12', '2026-12-08'] }));
+
+  it('no hay clases sin reporte después del cierre', () => {
+    expect(l.sinConsolidar.clases).toBe(0);
+    expect(l.sinConsolidar.items).toEqual([]);
+  });
+  it('un festivo después del cierre no se cuenta para reprogramar', () => {
+    expect(l.calendario.items.map((i) => i.date)).toEqual(['2026-10-12']);
+  });
+  it('no programa clases del horario regular: lo que falta queda como déficit', () => {
+    expect(l.pendientes.restantesEnSemestre).toBe(0);
+    expect(l.pendientes.cubreCalendario).toBe(0);
+    expect(l.pendientes.fechasCalendario).toEqual([]);
+  });
+  it('la oferta del horario solo cuenta clases hasta el cierre', () => {
+    expect(l.oferta.pasadas).toBe(classDates('2026-08-03', '2026-11-30').length);
+  });
+});

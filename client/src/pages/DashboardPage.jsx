@@ -25,6 +25,7 @@ export default function DashboardPage() {
   const [date, setDate] = useState(todayStr());
   const [loading, setLoading] = useState(true);
   const [exclusions, setExclusions] = useState({}); // { 'YYYY-MM-DD': reason }
+  const [semesterEnd, setSemesterEnd] = useState(null); // 'YYYY-MM-DD'
 
   // Rol dual: un profesor/coordinador que TAMBIÉN es asistente ve, además de sus
   // grupos, una sección para marcar acompañamiento sobre TODOS los grupos del día.
@@ -40,11 +41,15 @@ export default function DashboardPage() {
       const map = {};
       (sem?.exclusions || []).forEach((e) => { map[String(e.date).slice(0, 10)] = e.reason || null; });
       setExclusions(map);
+      setSemesterEnd(sem?.endDate ? String(sem.endDate).slice(0, 10) : null);
     }).catch(() => {});
   }, []);
 
   const excludedReason = Object.prototype.hasOwnProperty.call(exclusions, date) ? (exclusions[date] || '') : null;
-  const isExcluded = excludedReason !== null;
+  // Después de la fecha final del semestre no hay clases regulares programadas
+  // (igual que un día excluido: solo reposiciones).
+  const afterSemesterEnd = !!semesterEnd && date > semesterEnd;
+  const isExcluded = excludedReason !== null || afterSemesterEnd;
 
   useEffect(() => {
     loadGroups();
@@ -133,7 +138,15 @@ export default function DashboardPage() {
           <span className="text-xs text-gray">{formatDate(date)}</span>
         </div>
 
-        {isExcluded && (
+        {afterSemesterEnd && (
+          <div className="alert alert-info mb-3" style={{ borderLeft: '4px solid var(--yellow)' }}>
+            <div className="font-medium">🏁 El semestre terminó el {formatDate(semesterEnd)}</div>
+            <div className="text-sm mt-1">
+              Ya no hay clases regulares programadas. Sí puedes crear y reportar <strong>reposiciones</strong>.
+            </div>
+          </div>
+        )}
+        {excludedReason !== null && !afterSemesterEnd && (
           <div className="alert alert-info mb-3" style={{ borderLeft: '4px solid var(--yellow)' }}>
             <div className="font-medium">📅 Día excluido del semestre{excludedReason ? ` · ${excludedReason}` : ''}</div>
             <div className="text-sm mt-1">
