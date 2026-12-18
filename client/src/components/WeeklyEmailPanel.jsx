@@ -29,6 +29,11 @@ export default function WeeklyEmailPanel() {
         paquete y detalle clase a clase. Quienes tienen <b>clases por reponer</b> (lluvia, canceladas por la Escuela y
         justificadas) reciben además su enlace para agendarlas. Esta es la vista previa de lo que se enviaría hoy.
       </p>
+      {data.autoEmailsEnabled === false && (
+        <div className="alert alert-error mb-2">
+          ⏸️ <b>Los correos automáticos están apagados</b>: no se está enviando nada. Se encienden en Configuración → Correos automáticos.
+        </div>
+      )}
       {!data.feedEnabled && (
         <div className="alert alert-info mb-2">
           El envío automático aún no está conectado: falta la variable <code>NOTIFY_API_KEY</code> en Railway y el script de

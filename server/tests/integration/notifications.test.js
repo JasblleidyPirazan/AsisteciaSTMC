@@ -22,6 +22,10 @@ beforeAll(async () => {
 beforeEach(() => {
   resetPrisma();
   prismaMock.semester = { findFirst: vi.fn().mockResolvedValue(null), findMany: vi.fn().mockResolvedValue([]) };
+  prismaMock.systemConfig = {
+    findMany: vi.fn().mockResolvedValue([]),
+    findUnique: vi.fn().mockImplementation(({ where }) => Promise.resolve(where.key === 'auto_emails_enabled' ? { value: 'true' } : null)),
+  };
   process.env.NOTIFY_API_KEY = KEY;
 });
 afterEach(() => { delete process.env.NOTIFY_API_KEY; });
@@ -51,6 +55,33 @@ describe('feed para el script de envío', () => {
     const res = await request(app).get('/api/notifications/weekly-progress/feed').set('X-Api-Key', KEY);
     expect(res.status).toBe(200);
     expect(res.body.data.recipients).toEqual([]);
+  });
+});
+
+describe('interruptor de correos automáticos', () => {
+  const off = (value) => {
+    prismaMock.systemConfig.findUnique = vi.fn().mockResolvedValue(value === undefined ? null : { value });
+  };
+  it('apagado (o sin configurar) los dos feeds entregan una lista vacía', async () => {
+    for (const v of [undefined, 'false']) {
+      off(v);
+      for (const path of ['weekly-progress/feed', 'graduation/feed']) {
+        const res = await request(app).get(`/api/notifications/${path}`).set('X-Api-Key', KEY);
+        expect(res.status).toBe(200);
+        expect(res.body.data).toMatchObject({ recipients: [], skipped: [], paused: true });
+      }
+    }
+    expect(prismaMock.semester.findFirst).not.toHaveBeenCalled();
+  });
+  it('apagado sigue exigiendo la clave', async () => {
+    off('false');
+    expect((await request(app).get('/api/notifications/weekly-progress/feed').set('X-Api-Key', 'otra')).status).toBe(401);
+  });
+  it('la vista previa sigue funcionando e informa el estado', async () => {
+    off('false');
+    const res = await request(app).get('/api/notifications/weekly-progress').set('Authorization', authAs('ADMIN'));
+    expect(res.status).toBe(200);
+    expect(res.body.data.autoEmailsEnabled).toBe(false);
   });
 });
 
@@ -91,7 +122,8 @@ describe('correo de graduados', () => {
     prismaMock.studentPayment = { groupBy: vi.fn().mockResolvedValue([]) };
     prismaMock.systemConfig = {
       findMany: vi.fn().mockResolvedValue([]),
-      findUnique: vi.fn().mockImplementation(({ where }) => Promise.resolve(where.key === 'school_whatsapp' ? { value: whatsapp } : null)),
+      findUnique: vi.fn().mockImplementation(({ where }) => Promise.resolve(
+        where.key === 'school_whatsapp' ? { value: whatsapp } : where.key === 'auto_emails_enabled' ? { value: 'true' } : null)),
     };
   }
 

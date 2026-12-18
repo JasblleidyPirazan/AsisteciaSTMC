@@ -35,6 +35,11 @@ export default function GraduationEmailPanel() {
           Falta el <b>WhatsApp de la Escuela</b> en Configuración: sin él, el correo sale sin el botón de renovación.
         </div>
       )}
+      {data.autoEmailsEnabled === false && (
+        <div className="alert alert-error mb-2">
+          ⏸️ <b>Los correos automáticos están apagados</b>: no se está enviando nada. Se encienden en Configuración → Correos automáticos.
+        </div>
+      )}
       {!data.feedEnabled && (
         <div className="alert alert-info mb-2">
           El envío automático aún no está conectado: falta la variable <code>NOTIFY_API_KEY</code> en Railway y el script de Google.

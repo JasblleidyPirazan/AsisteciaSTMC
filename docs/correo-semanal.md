@@ -136,3 +136,7 @@ El feed sirve a cualquier remitente. Alternativas, de menor a mayor cambio:
 - Vista previa: `client/src/components/WeeklyEmailPanel.jsx`.
 - Tests: `server/tests/unit/progressEmail.test.js`, `server/tests/integration/notifications.test.js`.
 - Correo de graduados: `buildGraduationEmail`, `isGraduationRecipient`, `renewalWhatsappUrl` (mismo archivo); rutas `GET /api/notifications/graduation` y `/graduation/feed`; vista previa `client/src/components/GraduationEmailPanel.jsx`; tests `server/tests/unit/graduationEmail.test.js`.
+
+## Apagar o encender los correos
+
+En `/admin/config` → **Correos automáticos**. Apagados (es el valor por defecto), el sistema le entrega al script una lista vacía y no sale ningún correo, ni el semanal ni el de graduados; el script no necesita cambios. Para detener también el disparador de Google, correr `detener()` y `detenerGraduados()` en el editor de Apps Script.

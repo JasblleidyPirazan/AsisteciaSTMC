@@ -26,6 +26,8 @@ const CONFIG_KEYS = [
   'makeup_cancel_cutoff_hours',
   // WhatsApp de la Escuela: botón "Renovar matrícula" del correo de graduados
   'school_whatsapp',
+  // Interruptor de los correos automáticos (semanal y graduados). Apagado por defecto.
+  'auto_emails_enabled',
 ];
 
 const DEFAULTS = {
@@ -45,6 +47,7 @@ const DEFAULTS = {
   makeup_book_cutoff_hours: String(DEFAULT_BOOKING_CONFIG.bookCutoffHours),
   makeup_cancel_cutoff_hours: String(DEFAULT_BOOKING_CONFIG.cancelCutoffHours),
   school_whatsapp: '',
+  auto_emails_enabled: 'false',
 };
 
 // Límites de las reglas de agendamiento (mismos que `resolveBookingConfig`)
@@ -54,6 +57,9 @@ const MAKEUP_LIMITS = {
 };
 
 function invalidMakeupValue(key, value) {
+  if (key === 'auto_emails_enabled') {
+    return ['true', 'false', true, false].includes(value) ? null : 'auto_emails_enabled debe ser true o false';
+  }
   if (key === 'school_whatsapp') {
     const digits = String(value || '').replace(/\D/g, '');
     if (String(value || '').trim() && (digits.length < 7 || digits.length > 15)) {

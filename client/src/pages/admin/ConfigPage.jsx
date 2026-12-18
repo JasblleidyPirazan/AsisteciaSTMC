@@ -15,6 +15,7 @@ const EMPTY_CONFIG = {
   assistant_fixed_rate: '',
   rain_alert_threshold: '',
   school_whatsapp: '',
+  auto_emails_enabled: 'false',
   tuition_adult_total: '',
   tuition_child_total: '',
   tuition_plan_classes: '',
@@ -412,6 +413,23 @@ export default function ConfigPage() {
                 Un grupo entra en alerta cuando acumula este número de clases canceladas por lluvia en el semestre.
               </span>
             </div>
+          </div>
+
+          <div className="card mb-4">
+            <h3 className="mb-3" style={{ fontSize: '0.9rem' }}>Correos automáticos</h3>
+            <label className="text-sm" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <input
+                type="checkbox"
+                checked={config.auto_emails_enabled === 'true'}
+                onChange={(e) => setConfig({ ...config, auto_emails_enabled: e.target.checked ? 'true' : 'false' })}
+              />
+              <b>{config.auto_emails_enabled === 'true' ? '✅ Encendidos' : '⏸️ Apagados'}</b>
+            </label>
+            <span className="text-xs text-gray">
+              Controla el correo semanal de avance y el correo de fin de semestre a los graduados. Apagados, el sistema no le
+              entrega ningún correo al script de envío, así que no sale ninguno. Las vistas previas siguen disponibles.
+              Recuerda guardar la configuración.
+            </span>
           </div>
 
           <div className="card mb-4">

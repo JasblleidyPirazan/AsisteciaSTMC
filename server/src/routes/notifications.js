@@ -51,6 +51,17 @@ function validKey(given) {
   return crypto.timingSafeEqual(h(given), h(expected));
 }
 
+// Interruptor de /admin/config: mientras esté apagado (por defecto) los feeds
+// entregan una lista vacía y el script de Google no envía nada.
+async function autoEmailsEnabled() {
+  const row = await prisma.systemConfig.findUnique({ where: { key: 'auto_emails_enabled' } });
+  return row?.value === 'true';
+}
+
+function pausedBatch() {
+  return { today: bogotaDateStr(new Date()), recipients: [], skipped: [], paused: true };
+}
+
 /**
  * Arma todos los correos de la semana.
  * Devuelve { today, semester, recipients: [...], skipped: [...] }.
@@ -208,7 +219,7 @@ async function buildGraduationBatch({ now = new Date() } = {}) {
 router.get('/graduation', authMiddleware, requireRole('ADMIN', 'PHYSICAL_TRAINER'), async (req, res, next) => {
   try {
     const data = await buildGraduationBatch();
-    res.json({ success: true, data: { ...data, feedEnabled: !!process.env.NOTIFY_API_KEY } });
+    res.json({ success: true, data: { ...data, feedEnabled: !!process.env.NOTIFY_API_KEY, autoEmailsEnabled: await autoEmailsEnabled() } });
   } catch (err) {
     next(err);
   }
@@ -220,6 +231,7 @@ router.get('/graduation/feed', feedLimiter, async (req, res, next) => {
       return res.status(503).json({ success: false, error: 'El envío automático no está configurado (falta NOTIFY_API_KEY)' });
     }
     if (!validKey(req.get('x-api-key'))) return res.status(401).json({ success: false, error: 'Clave inválida' });
+    if (!(await autoEmailsEnabled())) return res.json({ success: true, data: { ...pausedBatch(), whatsappConfigured: true } });
     res.json({ success: true, data: await buildGraduationBatch() });
   } catch (err) {
     next(err);
@@ -229,7 +241,7 @@ router.get('/graduation/feed', feedLimiter, async (req, res, next) => {
 router.get('/weekly-progress', authMiddleware, requireRole('ADMIN', 'PHYSICAL_TRAINER'), async (req, res, next) => {
   try {
     const data = await buildWeeklyBatch({ appUrl: baseUrl(req) });
-    res.json({ success: true, data: { ...data, feedEnabled: !!process.env.NOTIFY_API_KEY } });
+    res.json({ success: true, data: { ...data, feedEnabled: !!process.env.NOTIFY_API_KEY, autoEmailsEnabled: await autoEmailsEnabled() } });
   } catch (err) {
     next(err);
   }
@@ -241,6 +253,7 @@ router.get('/weekly-progress/feed', feedLimiter, async (req, res, next) => {
       return res.status(503).json({ success: false, error: 'El envío automático no está configurado (falta NOTIFY_API_KEY)' });
     }
     if (!validKey(req.get('x-api-key'))) return res.status(401).json({ success: false, error: 'Clave inválida' });
+    if (!(await autoEmailsEnabled())) return res.json({ success: true, data: pausedBatch() });
     const data = await buildWeeklyBatch({ appUrl: baseUrl(req) });
     res.json({ success: true, data });
   } catch (err) {
